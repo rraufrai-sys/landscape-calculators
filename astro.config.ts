@@ -13,6 +13,8 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: (page) => !page.includes("404"),
+      // Build time. @astrojs/sitemap stamps this on each URL and on the index.
+      lastmod: new Date(),
     }),
   ],
 });
