@@ -1,2 +1,4 @@
 /soil-calculator /topsoil-calculator/ 301
 /soil-calculator/ /topsoil-calculator/ 301
+# Astro publishes sitemap-index.xml. Tools that request /sitemap.xml should land there.
+/sitemap.xml /sitemap-index.xml 301
