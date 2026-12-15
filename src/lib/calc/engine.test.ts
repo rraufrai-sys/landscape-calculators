@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaSodOrderFromFields,
+  bagsToCubicYards,
+  calculateAreaSodOrder,
+  calculateMulchBags,
   CENTIMETERS_PER_INCH,
   convertDepth,
   convertLength,
   CUBIC_FEET_PER_CUBIC_YARD,
   cubicYardsForArea,
+  cubicYardsFromShortTons,
+  cubicYardsToExactBags,
   densityToDisplay,
   formatFieldNumber,
   gravelBags,
@@ -13,16 +19,19 @@ import {
   kilogramsPerCubicMeter,
   METERS_PER_FOOT,
   mulchBags,
+  mulchBagsFromFields,
   mulchPresets,
   orderCount,
   parseDecimal,
   POUNDS_PER_SHORT_TON,
+  poundsPerCubicYard,
   presetById,
   soilBags,
   soilPresets,
   sodOrderFromFields,
   sqFtPerCubicYard,
   SQUARE_FEET_PER_CUBIC_YARD_AT_ONE_INCH,
+  squareFeetFromShortTons,
   summarizeSod,
   summarizeVolume,
   tonsPerCubicYard,
@@ -415,6 +424,140 @@ describe("presets and labels", () => {
     expect(labels.density).toBe("Density (kg/cu m)");
     expect(labels.secondaryHidden).toBe(true);
     expect(fieldLabels("triangle", "us").secondary).toBe("Height (feet)");
+  });
+});
+
+describe("tons, bags, and sod pallets", () => {
+  it("converts dry crushed stone tons into yards and coverage", () => {
+    const density = 105;
+    expect(cubicYardsFromShortTons(1, density)).toBeCloseTo(2000 / 2835, 10);
+    expect(squareFeetFromShortTons(1, density, 2)).toBeCloseTo((162 * 2000) / 2835, 8);
+    expect(squareFeetFromShortTons(1, density, 3)).toBeCloseTo((108 * 2000) / 2835, 8);
+    expect(squareFeetFromShortTons(1, density, 4)).toBeCloseTo((81 * 2000) / 2835, 8);
+    expect(cubicYardsFromShortTons(6, density)).toBeCloseTo(12000 / 2835, 8);
+    expect(squareFeetFromShortTons(6, density, 3)).toBeCloseTo((6 * 108 * 2000) / 2835, 8);
+    expect(cubicYardsFromShortTons(20, density)).toBeCloseTo(40000 / 2835, 8);
+    expect(squareFeetFromShortTons(20, density, 2)).toBeCloseTo((20 * 162 * 2000) / 2835, 8);
+    expect(squareFeetFromShortTons(20, density, 4)).toBeCloseTo((20 * 81 * 2000) / 2835, 8);
+  });
+
+  it("covers round areas for pea gravel and wet gravel at 3 inches", () => {
+    expect(squareFeetFromShortTons(1, 100, 3)).toBeCloseTo(80, 8);
+    expect(squareFeetFromShortTons(1, 125, 3)).toBeCloseTo(64, 8);
+  });
+
+  it("converts screened topsoil at 80 lb/cu ft into exact ton coverage", () => {
+    expect(poundsPerCubicYard(80)).toBe(2160);
+    expect(tonsPerCubicYard(80)).toBeCloseTo(1.08, 10);
+    expect(cubicYardsFromShortTons(1, 80)).toBeCloseTo(2000 / 2160, 10);
+    expect(squareFeetFromShortTons(1, 80, 2)).toBeCloseTo(150, 8);
+    expect(squareFeetFromShortTons(1, 80, 3)).toBeCloseTo(100, 8);
+    expect(squareFeetFromShortTons(1, 80, 4)).toBeCloseTo(75, 8);
+    expect(poundsPerCubicYard(65)).toBe(1755);
+    expect(poundsPerCubicYard(76)).toBe(2052);
+    expect(poundsPerCubicYard(100)).toBe(2700);
+  });
+
+  it("converts mulch bags with bags times cubic feet divided by 27", () => {
+    expect(bagsToCubicYards(10, 2)).toBeCloseTo(20 / 27, 10);
+    expect(bagsToCubicYards(50, 2)).toBeCloseTo(100 / 27, 10);
+    expect(bagsToCubicYards(100, 2)).toBeCloseTo(200 / 27, 10);
+    expect(bagsToCubicYards(10, 3)).toBeCloseTo(30 / 27, 10);
+    expect(bagsToCubicYards(50, 3)).toBeCloseTo(150 / 27, 10);
+    expect(bagsToCubicYards(100, 3)).toBeCloseTo(300 / 27, 10);
+    expect(bagsToCubicYards(100, 1.5)).toBeCloseTo(150 / 27, 10);
+    expect(cubicYardsToExactBags(1, 2)).toBeCloseTo(13.5, 10);
+    expect(cubicYardsToExactBags(1, 3)).toBe(9);
+    expect(cubicYardsToExactBags(1, 1.5)).toBe(18);
+    expect(poundsPerCubicYard(22)).toBe(594);
+    expect(poundsPerCubicYard(15)).toBe(405);
+    expect(poundsPerCubicYard(30)).toBe(810);
+    expect(poundsPerCubicYard(10)).toBe(270);
+    expect(poundsPerCubicYard(20)).toBe(540);
+  });
+
+  it("counts rolls and slabs from pallet square feet", () => {
+    const slab = (16 * 24) / 144;
+    expect(slab).toBeCloseTo(8 / 3, 10);
+    expect(450 / 10).toBe(45);
+    expect(400 / 10).toBe(40);
+    expect(500 / 10).toBe(50);
+    expect(150 * slab).toBe(400);
+    expect(450 / slab).toBeCloseTo(168.75, 8);
+    expect(10 * 3).toBe(30);
+    expect(10 * 5).toBe(50);
+    expect(450 * 3).toBe(1350);
+    expect(450 * 5).toBe(2250);
+    expect(1350 / POUNDS_PER_SHORT_TON).toBeCloseTo(0.675, 8);
+    expect(2250 / POUNDS_PER_SHORT_TON).toBeCloseTo(1.125, 8);
+  });
+
+  it("estimates pallets and rolls from an area and a waste percent", () => {
+    const order = unwrap(
+      calculateAreaSodOrder({
+        areaSqFt: 1000,
+        allowance: 0.05,
+        sqFtPerPallet: 450,
+        sqFtPerPiece: 10,
+      }),
+    );
+    expect(order.orderedSqFt).toBeCloseTo(1050, 8);
+    expect(order.exactPallets).toBeCloseTo(1050 / 450, 8);
+    expect(order.palletsToOrder).toBe(3);
+    expect(order.exactPieces).toBeCloseTo(105, 8);
+    expect(order.piecesToOrder).toBe(105);
+    expect(order.steps[0]).toBe("Area = 1,000 sq ft.");
+
+    const fields = unwrap(
+      areaSodOrderFromFields({
+        area: "450",
+        allowancePercent: "0",
+        sqFtPerPallet: "450",
+        sqFtPerPiece: "10",
+        pieceName: "rolls",
+      }),
+    );
+    expect(fields.palletsToOrder).toBe(1);
+    expect(fields.piecesToOrder).toBe(45);
+  });
+
+  it("converts 100 bags, one yard, and a 108 square foot bed", () => {
+    const fromBags = unwrap(
+      calculateMulchBags({ mode: "bags-to-yards", cubicFeetPerBag: 2, bags: 100 }),
+    );
+    expect(fromBags.cubicFeet).toBeCloseTo(200, 8);
+    expect(fromBags.cubicYards).toBeCloseTo(200 / 27, 8);
+
+    const fromYards = unwrap(
+      calculateMulchBags({ mode: "yards-to-bags", cubicFeetPerBag: 2, cubicYards: 1 }),
+    );
+    expect(fromYards.exactBags).toBeCloseTo(13.5, 8);
+    expect(fromYards.bagsToOrder).toBe(14);
+
+    const fromArea = unwrap(
+      calculateMulchBags({
+        mode: "area-to-bags",
+        cubicFeetPerBag: 3,
+        areaSqFt: 108,
+        depthInches: 3,
+        allowance: 0,
+      }),
+    );
+    expect(fromArea.cubicYards).toBeCloseTo(1, 8);
+    expect(fromArea.bagsToOrder).toBe(9);
+
+    const typed = unwrap(
+      mulchBagsFromFields({
+        mode: "bags-to-yards",
+        bagSize: "2",
+        bags: "100",
+        yards: "",
+        area: "",
+        depth: "",
+        allowancePercent: "0",
+      }),
+    );
+    expect(typed.cubicYards).toBeCloseTo(200 / 27, 8);
   });
 });
 

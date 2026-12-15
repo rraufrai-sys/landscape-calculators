@@ -1,0 +1,157 @@
+---
+import { formatNumber, mulchBagsFromFields, summarizeMulchBags, unwrap } from "../lib/calc";
+
+interface Props {
+  bags: number;
+  bagCubicFeet: number;
+  yards: number;
+  area: number;
+  depthInches: number;
+  allowancePercent: number;
+}
+
+const { bags, bagCubicFeet, yards, area, depthInches, allowancePercent } = Astro.props;
+const order = unwrap(
+  mulchBagsFromFields({
+    mode: "bags-to-yards",
+    bagSize: String(bagCubicFeet),
+    bags: String(bags),
+    yards: String(yards),
+    area: String(area),
+    depth: String(depthInches),
+    allowancePercent: String(allowancePercent),
+  }),
+);
+const bagChoices = [1.5, 2, 3] as const;
+---
+
+<form class="calculator" data-calculator="mulch-bags" novalidate autocomplete="off">
+  <div class="calculator__inputs">
+    <fieldset class="segmented segmented--choices">
+      <legend class="visually-hidden">Conversion</legend>
+      <label class="segment">
+        <input type="radio" name="mode" value="bags-to-yards" checked />
+        <span>Bags to yards</span>
+      </label>
+      <label class="segment">
+        <input type="radio" name="mode" value="yards-to-bags" />
+        <span>Yards to bags</span>
+      </label>
+      <label class="segment">
+        <input type="radio" name="mode" value="area-to-bags" />
+        <span>Bed area</span>
+      </label>
+    </fieldset>
+    <fieldset class="segmented segmented--choices">
+      <legend class="visually-hidden">Bag size</legend>
+      {
+        bagChoices.map((size) => (
+          <label class="segment">
+            <input type="radio" name="bagSize" value={String(size)} checked={size === bagCubicFeet} />
+            <span>{size} cu ft</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="field-help">
+      A cubic yard is 27 cubic feet. Yards = bags × cubic feet per bag ÷ 27.
+    </p>
+
+    <div data-panel="bags-to-yards">
+      <div class="field">
+        <label for="mulch-bags">Number of bags</label>
+        <input id="mulch-bags" name="bags" type="text" inputmode="decimal" value={bags} />
+      </div>
+    </div>
+    <div data-panel="yards-to-bags" hidden>
+      <div class="field">
+        <label for="mulch-yards">Cubic yards</label>
+        <input id="mulch-yards" name="yards" type="text" inputmode="decimal" value={yards} />
+      </div>
+    </div>
+    <div data-panel="area-to-bags" hidden>
+      <div class="fields fields--split">
+        <div class="field">
+          <label for="mulch-area">Bed area (sq ft)</label>
+          <input id="mulch-area" name="area" type="text" inputmode="decimal" value={area} />
+        </div>
+        <div class="field">
+          <label for="mulch-depth">Depth (inches)</label>
+          <input
+            id="mulch-depth"
+            name="depth"
+            type="text"
+            inputmode="decimal"
+            value={depthInches}
+            aria-describedby="mulch-depth-help"
+          />
+          <p class="field-help" id="mulch-depth-help">
+            Most beds want 2 to 4 inches total. Enter only the depth you still need to add.
+          </p>
+        </div>
+        <div class="field">
+          <label for="mulch-allowance">Waste allowance (%)</label>
+          <input
+            id="mulch-allowance"
+            name="allowance"
+            type="text"
+            inputmode="decimal"
+            value={allowancePercent}
+            aria-describedby="mulch-allowance-help"
+          />
+          <p class="field-help" id="mulch-allowance-help">
+            Use 0 for a simple rectangle, or 5 to 10 percent for curves and spillage. Mulch is not compacted.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="calculator__extras">
+    <button class="button" type="submit">Update results</button>
+    <p class="field-help">Results update as you type. The bag count starts as a worked example.</p>
+    <noscript>
+      <p class="field-help">
+        JavaScript is off, so the result stays on the bags-to-yards example already filled in. The
+        working under the numbers is that example.
+      </p>
+    </noscript>
+  </div>
+
+  <div class="results">
+    <h2>Results</h2>
+    <p class="results__lead" id="calc-error" data-out="summary" aria-live="polite" aria-atomic="true">
+      {summarizeMulchBags(order)}
+    </p>
+    <dl class="stat-grid">
+      <div>
+        <dt>Cubic yards</dt>
+        <dd data-out="yards">{formatNumber(order.cubicYards, 2)}</dd>
+      </div>
+      <div>
+        <dt>Cubic feet</dt>
+        <dd data-out="feet">{formatNumber(order.cubicFeet, 2)}</dd>
+      </div>
+      <div>
+        <dt>Exact bags</dt>
+        <dd data-out="exact-bags">{formatNumber(order.exactBags, 2)}</dd>
+      </div>
+      <div>
+        <dt>Bags to buy</dt>
+        <dd data-out="bags">{formatNumber(order.bagsToOrder, 0)}</dd>
+      </div>
+    </dl>
+    <h3>Working</h3>
+    <ol data-out="steps">
+      {order.steps.map((step) => <li>{step}</li>)}
+    </ol>
+    <p class="results__source">
+      <a href="/methodology/">Formulas and assumptions</a>
+    </p>
+  </div>
+</form>
+
+<script>
+  import { bindMulchBagCalculators } from "../scripts/mulch-bag-calculator";
+  bindMulchBagCalculators();
+</script>

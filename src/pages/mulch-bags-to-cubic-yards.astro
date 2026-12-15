@@ -1,0 +1,194 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import Limitations from "../components/Limitations.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import MulchBagCalculator from "../components/MulchBagCalculator.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { mulchBagExample } from "../config/examples";
+import {
+  bagsToCubicYards,
+  CUBIC_FEET_PER_CUBIC_YARD,
+  cubicYardsForArea,
+  cubicYardsToExactBags,
+  formatNumber,
+  mulchBagsFromFields,
+  orderCount,
+  unwrap,
+} from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "Mulch Bags to Cubic Yards";
+const description =
+  "Convert 1.5, 2, and 3 cubic foot mulch bags to cubic yards and back, and count the bags for a bed at the depth you choose.";
+const hundredTwoYardBags = formatNumber(bagsToCubicYards(100, 2), 2);
+const answer = `Cubic yards equal bags times cubic feet per bag, divided by 27. One hundred bags of 2 cubic feet are 200 divided by 27, or ${hundredTwoYardBags} cubic yards. Bags of 1.5 and 3 cubic feet use that same division. To convert yards back to bags, multiply yards by 27, divide by the bag size, and round up.`;
+const howToName = "How do I use this bag converter?";
+const howToSteps = [
+  "Choose a bag size of 1.5, 2, or 3 cubic feet, matching the bag you will buy.",
+  "Enter a bag count to get cubic yards, or switch to yards and enter the yards to get a bag count.",
+  "Or switch to bed area, enter square feet and depth in inches, and read the bags for that depth.",
+];
+const pathname = "/mulch-bags-to-cubic-yards/";
+const crumb = "Mulch Bags";
+const bagCounts = [10, 50, 100];
+const bagSizes = [1.5, 2, 3];
+const bagRows = bagCounts.map((count) => ({
+  count,
+  yards: bagSizes.map((size) => bagsToCubicYards(count, size)),
+}));
+const example = unwrap(
+  mulchBagsFromFields({
+    mode: "bags-to-yards",
+    bagSize: String(mulchBagExample.bagCubicFeet),
+    bags: String(mulchBagExample.bags),
+    yards: String(mulchBagExample.yards),
+    area: String(mulchBagExample.areaSqFt),
+    depth: String(mulchBagExample.depthInches),
+    allowancePercent: String(mulchBagExample.allowancePercent),
+  }),
+);
+const bedYards = cubicYardsForArea(mulchBagExample.areaSqFt, mulchBagExample.depthInches, 0);
+const bedBags = bagSizes.map((size) => ({
+  size,
+  exact: cubicYardsToExactBags(bedYards, size),
+  count: orderCount(cubicYardsToExactBags(bedYards, size)),
+}));
+const faqs: Faq[] = [
+  {
+    question: "How many yards is 100 bags of mulch?",
+    answer: `It depends on the bag. One hundred bags of 2 cubic feet are 200 ÷ 27, or ${formatNumber(bagsToCubicYards(100, 2), 2)} cubic yards. One hundred bags of 3 cubic feet are ${formatNumber(bagsToCubicYards(100, 3), 2)} cubic yards. One hundred bags of 1.5 cubic feet are ${formatNumber(bagsToCubicYards(100, 1.5), 2)} cubic yards. The formula is bags × cubic feet per bag ÷ 27.`,
+  },
+  {
+    question: "How many cubic yards are in one bag of mulch?",
+    answer:
+      "Divide the bag’s cubic feet by 27. A 1.5 cubic foot bag is 0.06 cubic yards, a 2 cubic foot bag is 0.07 cubic yards, and a 3 cubic foot bag is 0.11 cubic yards, each rounded to two decimal places. Eighteen bags of 1.5 cubic feet, 13.5 bags of 2 cubic feet, or 9 bags of 3 cubic feet make one full yard.",
+  },
+  {
+    question: "How many bags of mulch are in a cubic yard?",
+    answer:
+      "A cubic yard is 27 cubic feet. That is 18 bags of 1.5 cubic feet, 13.5 bags of 2 cubic feet (14 if you can buy only whole bags), or 9 bags of 3 cubic feet. Multiply cubic yards by 27 and divide by the bag size, then round up.",
+  },
+  {
+    question: "How many bags of mulch cover a bed?",
+    answer: `Cubic yards = square feet × depth in inches ÷ 324. A ${mulchBagExample.areaSqFt} square foot bed at ${mulchBagExample.depthInches} inches is ${formatNumber(bedYards, 0)} cubic yard. That is ${formatNumber(bedBags[1].exact, 1)} bags of 2 cubic feet (${bedBags[1].count} to buy) or ${bedBags[2].count} bags of 3 cubic feet. The bed-area mode of the form does this for the depth you type.`,
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>Mulch Bags to Cubic Yards</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <MulchBagCalculator
+      bags={mulchBagExample.bags}
+      bagCubicFeet={mulchBagExample.bagCubicFeet}
+      yards={mulchBagExample.yards}
+      area={mulchBagExample.areaSqFt}
+      depthInches={mulchBagExample.depthInches}
+      allowancePercent={mulchBagExample.allowancePercent}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How many cubic yards are in a stack of bags?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="mulch-bags-rectangle" />
+
+    <h2 id="bag-table">How many yards is 10, 50, or 100 bags?</h2>
+    <p>
+      One hundred bags of 2 cubic feet are {hundredTwoYardBags} cubic yards. The same count of 3
+      cubic foot bags is {formatNumber(bagsToCubicYards(100, 3), 2)} cubic yards. Read the bag.
+      The cubic feet printed on it, not the brand, is what the conversion uses.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Cubic yards = bags × cubic feet per bag ÷ {CUBIC_FEET_PER_CUBIC_YARD}. Figures are rounded to two decimal places.
+        </caption>
+        <thead>
+          <tr>
+            <th>Bags</th>
+            {bagSizes.map((size) => <th class="num">{size} cu ft bags</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            bagRows.map((row) => (
+              <tr>
+                <td>{row.count}</td>
+                {row.yards.map((yards) => <td class="num">{formatNumber(yards, 2)}</td>)}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Going the other way, one cubic yard is {CUBIC_FEET_PER_CUBIC_YARD} cubic feet. That is
+      {formatNumber(cubicYardsToExactBags(1, 1.5), 0)} bags of 1.5 cubic feet,
+      {formatNumber(cubicYardsToExactBags(1, 2), 1)} bags of 2 cubic feet, or
+      {formatNumber(cubicYardsToExactBags(1, 3), 0)} bags of 3 cubic feet. Buy 14 of the 2 cubic
+      foot bags if the store will not split the 13.5. The yards-to-bags mode rounds up for you.
+    </p>
+
+    <h2 id="bed">How many bags cover a bed?</h2>
+    <p>
+      Cubic yards = square feet × depth in inches ÷ 324. One cubic yard spread 1 inch deep covers
+      324 square feet, so a 3 inch layer covers 108 square feet per yard. Bags = cubic yards × 27
+      ÷ cubic feet per bag, then round up.
+    </p>
+    <p>
+      A {mulchBagExample.areaSqFt} square foot bed at {mulchBagExample.depthInches} inches is
+      {formatNumber(bedYards, 0)} cubic yard before any waste allowance. That is
+      {bedBags[0].count} bags of 1.5 cubic feet, {bedBags[1].count} bags of 2 cubic feet, or
+      {bedBags[2].count} bags of 3 cubic feet. Switch the form to Bed area and those inputs are
+      already filled in. For length and width, a circle, or a triangle, use the
+      <a href="/mulch-calculator/">mulch calculator</a>. It uses the same 324 rule and the same 2
+      and 3 cubic foot bag counts.
+    </p>
+
+    <h2 id="weight">How heavy is the mulch in those bags?</h2>
+    <p>
+      Bagged mulch is sold by the cubic foot, not by the pound. A yard of shredded hardwood often
+      weighs about 400 to 800 pounds, lighter when it is dry and coarser, heavier when it is wet
+      or full of fines. The <a href="/mulch-calculator/#mulch-weight">mulch calculator weight section</a>
+      shows that band as pounds per cubic foot × 27. Check a wet load against the payload sticker
+      in the truck. The bag count does not change with the weight.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {mulchBagExample.bags} bags × {mulchBagExample.bagCubicFeet} cubic feet =
+      {formatNumber(example.cubicFeet, 0)} cubic feet. Divided by 27, that is
+      {formatNumber(example.cubicYards, 2)} cubic yards. The form opens on that stack. Yards to
+      bags starts at {mulchBagExample.yards} cubic yard, and Bed area starts at the
+      {mulchBagExample.areaSqFt} square foot example above.
+    </p>
+
+    <AdSlot slotId="mulch-bags-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>

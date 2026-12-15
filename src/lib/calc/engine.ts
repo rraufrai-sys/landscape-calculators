@@ -242,6 +242,34 @@ export function cubicYardsForArea(
   return net * (1 + allowance);
 }
 
+/** Cubic yards in a given number of short tons at a loose density. */
+export function cubicYardsFromShortTons(shortTons: number, poundsPerCubicFoot: number): number {
+  return (shortTons * POUNDS_PER_SHORT_TON) / (poundsPerCubicFoot * CUBIC_FEET_PER_CUBIC_YARD);
+}
+
+/** Square feet one quantity of short tons covers at a depth, before any allowance. */
+export function squareFeetFromShortTons(
+  shortTons: number,
+  poundsPerCubicFoot: number,
+  depthInches: number,
+): number {
+  return cubicYardsFromShortTons(shortTons, poundsPerCubicFoot) * sqFtPerCubicYard(depthInches);
+}
+
+export function poundsPerCubicYard(poundsPerCubicFoot: number): number {
+  return poundsPerCubicFoot * CUBIC_FEET_PER_CUBIC_YARD;
+}
+
+/** Cubic yards in a stack of equal volume bags. Yards = bags × cubic feet per bag ÷ 27. */
+export function bagsToCubicYards(bags: number, cubicFeetPerBag: number): number {
+  return (bags * cubicFeetPerBag) / CUBIC_FEET_PER_CUBIC_YARD;
+}
+
+/** Exact bag count for a volume. Whole bags to buy are `orderCount` of this value. */
+export function cubicYardsToExactBags(cubicYards: number, cubicFeetPerBag: number): number {
+  return (cubicYards * CUBIC_FEET_PER_CUBIC_YARD) / cubicFeetPerBag;
+}
+
 export function summarizeVolume(order: VolumeOrder, materialName: string): string {
   const name = materialName.charAt(0).toLowerCase() + materialName.slice(1);
   if (order.unitSystem === "metric") {
@@ -685,26 +713,102 @@ export function calculateSodOrder(input: SodInput): Result<SodOrder> {
   if (palletPrice) return palletPrice;
 
   const pieceName = input.pieceName?.trim() || "pieces";
-  const { areaSqFt } = measured.value;
-  const orderedSqFt = areaSqFt * (1 + input.allowance);
-  const exactPallets = orderedSqFt / input.sqFtPerPallet;
-  const exactPieces = orderedSqFt / input.sqFtPerPiece;
+  return {
+    ok: true,
+    value: finishSodOrder({
+      unitSystem: input.unitSystem,
+      shape: input.shape,
+      areaSqFt: measured.value.areaSqFt,
+      allowance: input.allowance,
+      sqFtPerPallet: input.sqFtPerPallet,
+      sqFtPerPiece: input.sqFtPerPiece,
+      pieceName,
+      stepsPrefix: measured.value.stepsPrefix,
+      pricePerSqFt: input.pricePerSqFt,
+      pricePerPallet: input.pricePerPallet,
+    }),
+  };
+}
+
+export interface AreaSodInput {
+  areaSqFt: number;
+  allowance: number;
+  sqFtPerPallet: number;
+  sqFtPerPiece: number;
+  pieceName?: string;
+}
+
+/** Pallets and rolls from a square-foot total, rather than from length and width. */
+export function calculateAreaSodOrder(input: AreaSodInput): Result<SodOrder> {
+  const areaError = requirePositive(input.areaSqFt, "area", "area");
+  if (areaError) return areaError;
+  if (!Number.isFinite(input.allowance) || input.allowance < 0 || input.allowance > 1) {
+    return fail("Enter an allowance from 0 to 100 percent.", "allowance");
+  }
+  const palletError = requirePositive(input.sqFtPerPallet, "pallet size", "pallet");
+  if (palletError) return palletError;
+  const pieceError = requirePositive(input.sqFtPerPiece, "roll size", "piece");
+  if (pieceError) return pieceError;
+  if (!Number.isFinite(input.areaSqFt * (1 + input.allowance))) {
+    return fail("That area is too large to calculate.", "area");
+  }
+
+  return {
+    ok: true,
+    value: finishSodOrder({
+      unitSystem: "us",
+      shape: "rectangle",
+      areaSqFt: input.areaSqFt,
+      allowance: input.allowance,
+      sqFtPerPallet: input.sqFtPerPallet,
+      sqFtPerPiece: input.sqFtPerPiece,
+      pieceName: input.pieceName?.trim() || "rolls",
+      stepsPrefix: [`Area = ${formatNumber(input.areaSqFt, 2)} sq ft.`],
+    }),
+  };
+}
+
+function finishSodOrder(args: {
+  unitSystem: UnitSystem;
+  shape: Shape;
+  areaSqFt: number;
+  allowance: number;
+  sqFtPerPallet: number;
+  sqFtPerPiece: number;
+  pieceName: string;
+  stepsPrefix: string[];
+  pricePerSqFt?: number;
+  pricePerPallet?: number;
+}): SodOrder {
+  const {
+    pieceName,
+    areaSqFt,
+    allowance,
+    sqFtPerPallet,
+    sqFtPerPiece,
+    unitSystem,
+    shape,
+    stepsPrefix,
+  } = args;
+  const orderedSqFt = areaSqFt * (1 + allowance);
+  const exactPallets = orderedSqFt / sqFtPerPallet;
+  const exactPieces = orderedSqFt / sqFtPerPiece;
   const palletsToOrder = orderCount(exactPallets);
   const piecesToOrder = orderCount(exactPieces);
   const areaSqYd = areaSqFt / 9;
   const areaSqM = areaSqFt * METERS_PER_FOOT ** 2;
 
-  const steps = [...measured.value.stepsPrefix];
-  if (input.unitSystem === "metric") {
+  const steps = [...stepsPrefix];
+  if (unitSystem === "metric") {
     steps.push(`That is ${formatNumber(areaSqFt, 1)} sq ft (${formatNumber(areaSqYd, 2)} sq yd). US sod is sold by the square foot.`);
   } else {
     steps.push(`That is ${formatNumber(areaSqYd, 2)} sq yd.`);
   }
-  if (input.allowance === 0) {
+  if (allowance === 0) {
     steps.push(`Allowance = 0%, so the order area equals the measured area, ${formatNumber(orderedSqFt, 1)} sq ft.`);
   } else {
     steps.push(
-      `Allowance = ${formatNumber(input.allowance * 100, 2)}%, so the order area = ${formatNumber(areaSqFt, 1)} sq ft × ${formatNumber(1 + input.allowance, 4)} = ${formatNumber(orderedSqFt, 1)} sq ft.`,
+      `Allowance = ${formatNumber(allowance * 100, 2)}%, so the order area = ${formatNumber(areaSqFt, 1)} sq ft × ${formatNumber(1 + allowance, 4)} = ${formatNumber(orderedSqFt, 1)} sq ft.`,
     );
   }
   const palletExact = formatNumber(exactPallets, 2);
@@ -712,60 +816,57 @@ export function calculateSodOrder(input: SodInput): Result<SodOrder> {
   const orderUnit = noun(palletsToOrder, "pallet", "pallets");
   if (Math.abs(exactPallets - palletsToOrder) < 0.001) {
     steps.push(
-      `Pallets at ${formatNumber(input.sqFtPerPallet, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(input.sqFtPerPallet, 2)} = ${formatNumber(palletsToOrder, 0)} ${orderUnit}.`,
+      `Pallets at ${formatNumber(sqFtPerPallet, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(sqFtPerPallet, 2)} = ${formatNumber(palletsToOrder, 0)} ${orderUnit}.`,
     );
   } else {
     steps.push(
-      `Pallets at ${formatNumber(input.sqFtPerPallet, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(input.sqFtPerPallet, 2)} = ${palletExact} ${palletUnit}, so order ${formatNumber(palletsToOrder, 0)} ${orderUnit} if the farm sells only whole pallets.`,
+      `Pallets at ${formatNumber(sqFtPerPallet, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(sqFtPerPallet, 2)} = ${palletExact} ${palletUnit}, so order ${formatNumber(palletsToOrder, 0)} ${orderUnit} if the farm sells only whole pallets.`,
     );
   }
   const pieceSingular = pieceName.endsWith("s") ? pieceName.slice(0, -1) : pieceName;
   const pieceTitle = `${pieceName[0]?.toUpperCase() ?? ""}${pieceName.slice(1)}`;
   if (Math.abs(exactPieces - piecesToOrder) < 0.001) {
     steps.push(
-      `${pieceTitle} at ${formatNumber(input.sqFtPerPiece, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(input.sqFtPerPiece, 2)} = ${formatNumber(piecesToOrder, 0)} ${noun(piecesToOrder, pieceSingular, pieceName)}.`,
+      `${pieceTitle} at ${formatNumber(sqFtPerPiece, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(sqFtPerPiece, 2)} = ${formatNumber(piecesToOrder, 0)} ${noun(piecesToOrder, pieceSingular, pieceName)}.`,
     );
   } else {
     steps.push(
-      `${pieceTitle} at ${formatNumber(input.sqFtPerPiece, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(input.sqFtPerPiece, 2)} = ${formatNumber(exactPieces, 2)}, so order ${formatNumber(piecesToOrder, 0)} ${noun(piecesToOrder, pieceSingular, pieceName)}.`,
+      `${pieceTitle} at ${formatNumber(sqFtPerPiece, 2)} sq ft: ${formatNumber(orderedSqFt, 1)} ÷ ${formatNumber(sqFtPerPiece, 2)} = ${formatNumber(exactPieces, 2)}, so order ${formatNumber(piecesToOrder, 0)} ${noun(piecesToOrder, pieceSingular, pieceName)}.`,
     );
   }
 
   const costs: CostLine[] = [];
-  if (input.pricePerSqFt !== undefined) {
-    const amount = roundMoney(input.pricePerSqFt * orderedSqFt);
-    const text = `At ${formatUsd(input.pricePerSqFt)} per square foot for ${formatNumber(orderedSqFt, 1)} sq ft, the material estimate is ${formatUsd(amount)}.`;
+  if (args.pricePerSqFt !== undefined) {
+    const amount = roundMoney(args.pricePerSqFt * orderedSqFt);
+    const text = `At ${formatUsd(args.pricePerSqFt)} per square foot for ${formatNumber(orderedSqFt, 1)} sq ft, the material estimate is ${formatUsd(amount)}.`;
     costs.push({ id: "area", text });
     steps.push(text);
   }
-  if (input.pricePerPallet !== undefined) {
-    const amount = roundMoney(input.pricePerPallet * palletsToOrder);
-    const text = `At ${formatUsd(input.pricePerPallet)} per pallet for ${formatNumber(palletsToOrder, 0)} pallets, the material estimate is ${formatUsd(amount)}.`;
+  if (args.pricePerPallet !== undefined) {
+    const amount = roundMoney(args.pricePerPallet * palletsToOrder);
+    const text = `At ${formatUsd(args.pricePerPallet)} per pallet for ${formatNumber(palletsToOrder, 0)} pallets, the material estimate is ${formatUsd(amount)}.`;
     costs.push({ id: "pallet", text });
     steps.push(text);
   }
 
   return {
-    ok: true,
-    value: {
-      unitSystem: input.unitSystem,
-      shape: input.shape,
-      areaSqFt,
-      areaSqYd,
-      areaSqM,
-      allowance: input.allowance,
-      orderedSqFt,
-      sqFtPerPallet: input.sqFtPerPallet,
-      sqFtPerPiece: input.sqFtPerPiece,
-      pieceName,
-      exactPallets,
-      palletsToOrder,
-      exactPieces,
-      piecesToOrder,
-      costs,
-      steps,
-      partialPalletNote: partialPalletNote(exactPallets, input.sqFtPerPallet, pieceName),
-    },
+    unitSystem,
+    shape,
+    areaSqFt,
+    areaSqYd,
+    areaSqM,
+    allowance,
+    orderedSqFt,
+    sqFtPerPallet,
+    sqFtPerPiece,
+    pieceName,
+    exactPallets,
+    palletsToOrder,
+    exactPieces,
+    piecesToOrder,
+    costs,
+    steps,
+    partialPalletNote: partialPalletNote(exactPallets, sqFtPerPallet, pieceName),
   };
 }
 
@@ -807,5 +908,219 @@ export function sodOrderFromFields(fields: SodFields): Result<SodOrder> {
     pieceName: fields.pieceName,
     pricePerSqFt: areaPrice.value,
     pricePerPallet: palletPrice.value,
+  });
+}
+
+export interface AreaSodFields {
+  area: string;
+  allowancePercent: string;
+  sqFtPerPallet: string;
+  sqFtPerPiece: string;
+  pieceName: string;
+}
+
+export function areaSodOrderFromFields(fields: AreaSodFields): Result<SodOrder> {
+  const area = parseDecimal(fields.area);
+  if (area === null) return fail("Enter an area in square feet.", "area");
+  const allowancePercent = parseDecimal(fields.allowancePercent);
+  if (allowancePercent === null) return fail("Enter an allowance from 0 to 100 percent.", "allowance");
+  const pallet = parseDecimal(fields.sqFtPerPallet);
+  if (pallet === null) return fail("Enter a pallet size.", "pallet");
+  const piece = parseDecimal(fields.sqFtPerPiece);
+  if (piece === null) return fail("Enter a roll size.", "piece");
+  return calculateAreaSodOrder({
+    areaSqFt: area,
+    allowance: allowancePercent / 100,
+    sqFtPerPallet: pallet,
+    sqFtPerPiece: piece,
+    pieceName: fields.pieceName,
+  });
+}
+
+export type MulchBagMode = "bags-to-yards" | "yards-to-bags" | "area-to-bags";
+
+export interface MulchBagInput {
+  mode: MulchBagMode;
+  cubicFeetPerBag: number;
+  bags?: number;
+  cubicYards?: number;
+  areaSqFt?: number;
+  depthInches?: number;
+  /** Extra fraction for waste. Used by the area mode. 0.1 means 10 percent. */
+  allowance?: number;
+}
+
+export interface MulchBagOrder {
+  mode: MulchBagMode;
+  cubicFeetPerBag: number;
+  cubicFeet: number;
+  cubicYards: number;
+  exactBags: number;
+  bagsToOrder: number;
+  areaSqFt: number | null;
+  depthInches: number | null;
+  allowance: number;
+  steps: string[];
+}
+
+export interface MulchBagFields {
+  mode: string;
+  bagSize: string;
+  bags: string;
+  yards: string;
+  area: string;
+  depth: string;
+  allowancePercent: string;
+}
+
+const MULCH_BAG_MODES: readonly MulchBagMode[] = ["bags-to-yards", "yards-to-bags", "area-to-bags"];
+
+function isMulchBagMode(value: string): value is MulchBagMode {
+  return MULCH_BAG_MODES.includes(value as MulchBagMode);
+}
+
+export function summarizeMulchBags(order: MulchBagOrder): string {
+  const yards = formatNumber(order.cubicYards, 2);
+  const feet = formatNumber(order.cubicFeet, 2);
+  const size = formatNumber(order.cubicFeetPerBag, 2);
+  if (order.mode === "bags-to-yards") {
+    return `${yards} cubic yards (${feet} cubic feet) from bags of ${size} cubic feet.`;
+  }
+  const bags = formatNumber(order.bagsToOrder, 0);
+  const exact = formatNumber(order.exactBags, 2);
+  const bagWord = noun(order.bagsToOrder, "bag", "bags");
+  if (order.mode === "yards-to-bags") {
+    return `${bags} ${bagWord} of ${size} cubic feet for ${yards} cubic yards (${exact} before rounding up).`;
+  }
+  return `${bags} ${bagWord} of ${size} cubic feet. The bed is ${yards} cubic yards (${feet} cubic feet), ${exact} bags before rounding up.`;
+}
+
+export function calculateMulchBags(input: MulchBagInput): Result<MulchBagOrder> {
+  if (!isMulchBagMode(input.mode)) return fail("Choose a conversion.", "mode");
+  const bagError = requirePositive(input.cubicFeetPerBag, "bag size", "bagSize");
+  if (bagError) return bagError;
+  const allowance = input.allowance ?? 0;
+  if (!Number.isFinite(allowance) || allowance < 0 || allowance > 1) {
+    return fail("Enter an allowance from 0 to 100 percent.", "allowance");
+  }
+
+  const bagSize = input.cubicFeetPerBag;
+  let cubicYards = 0;
+  let areaSqFt: number | null = null;
+  let depthInches: number | null = null;
+  const steps: string[] = [];
+
+  if (input.mode === "bags-to-yards") {
+    if (typeof input.bags !== "number" || !Number.isFinite(input.bags)) {
+      return fail("Enter a number of bags.", "bags");
+    }
+    if (input.bags < 0) return fail("Enter a bag count of zero or more.", "bags");
+    const cubicFeet = input.bags * bagSize;
+    cubicYards = cubicFeet / CUBIC_FEET_PER_CUBIC_YARD;
+    steps.push(
+      `Bag volume = ${formatNumber(input.bags, 2)} × ${formatNumber(bagSize, 2)} cu ft = ${formatNumber(cubicFeet, 2)} cu ft.`,
+    );
+    steps.push(`Cubic yards = ${formatNumber(cubicFeet, 2)} ÷ 27 = ${formatNumber(cubicYards, 2)}.`);
+  } else if (input.mode === "yards-to-bags") {
+    if (typeof input.cubicYards !== "number" || !Number.isFinite(input.cubicYards)) {
+      return fail("Enter cubic yards.", "yards");
+    }
+    if (input.cubicYards < 0) return fail("Enter cubic yards of zero or more.", "yards");
+    cubicYards = input.cubicYards;
+    const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+    steps.push(
+      `Cubic feet = ${formatNumber(cubicYards, 2)} cu yd × 27 = ${formatNumber(cubicFeet, 2)} cu ft.`,
+    );
+  } else {
+    const areaError = requirePositive(input.areaSqFt ?? Number.NaN, "area", "area");
+    if (areaError) return areaError;
+    const depthError = requirePositive(input.depthInches ?? Number.NaN, "depth", "depth");
+    if (depthError) return depthError;
+    areaSqFt = input.areaSqFt as number;
+    depthInches = input.depthInches as number;
+    const netYards = cubicYardsForArea(areaSqFt, depthInches, 0);
+    cubicYards = cubicYardsForArea(areaSqFt, depthInches, allowance);
+    steps.push(
+      `One cubic yard at ${formatNumber(depthInches, 2)} in covers ${formatNumber(sqFtPerCubicYard(depthInches), 2)} sq ft, because 324 ÷ depth = coverage.`,
+    );
+    steps.push(
+      `Net volume = ${formatNumber(areaSqFt, 2)} sq ft × (${formatNumber(depthInches, 2)} ÷ 12) ÷ 27 = ${formatNumber(netYards, 2)} cu yd.`,
+    );
+    if (allowance === 0) {
+      steps.push(`Allowance = 0%, so the order is ${formatNumber(cubicYards, 2)} cu yd.`);
+    } else {
+      steps.push(
+        `Allowance = ${formatNumber(allowance * 100, 2)}%, so order volume = ${formatNumber(netYards, 2)} × ${formatNumber(1 + allowance, 4)} = ${formatNumber(cubicYards, 2)} cu yd.`,
+      );
+    }
+  }
+
+  const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+  const exactBags = cubicFeet / bagSize;
+  const bagsToOrder = orderCount(exactBags);
+  if (![cubicFeet, cubicYards, exactBags].every(Number.isFinite)) {
+    return fail("That quantity is too large to calculate.", "bags");
+  }
+
+  if (input.mode === "bags-to-yards") {
+    steps.push("The yard figure converts the bags you already counted. It does not round the stack.");
+  } else {
+    const bagWord = noun(bagsToOrder, "bag", "bags");
+    if (Math.abs(exactBags - bagsToOrder) < 0.001) {
+      steps.push(
+        `Bags at ${formatNumber(bagSize, 2)} cu ft = ${formatNumber(cubicFeet, 2)} ÷ ${formatNumber(bagSize, 2)} = ${formatNumber(bagsToOrder, 0)} ${bagWord}.`,
+      );
+    } else {
+      steps.push(
+        `Bags at ${formatNumber(bagSize, 2)} cu ft = ${formatNumber(cubicFeet, 2)} ÷ ${formatNumber(bagSize, 2)} = ${formatNumber(exactBags, 2)}, so order ${formatNumber(bagsToOrder, 0)} ${bagWord}.`,
+      );
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      mode: input.mode,
+      cubicFeetPerBag: bagSize,
+      cubicFeet,
+      cubicYards,
+      exactBags,
+      bagsToOrder,
+      areaSqFt,
+      depthInches,
+      allowance,
+      steps,
+    },
+  };
+}
+
+export function mulchBagsFromFields(fields: MulchBagFields): Result<MulchBagOrder> {
+  if (!isMulchBagMode(fields.mode)) return fail("Choose a conversion.", "mode");
+  const bagSize = parseDecimal(fields.bagSize);
+  if (bagSize === null) return fail("Choose a bag size.", "bagSize");
+  const allowancePercent = parseDecimal(fields.allowancePercent.trim() === "" ? "0" : fields.allowancePercent);
+  if (allowancePercent === null) return fail("Enter an allowance from 0 to 100 percent.", "allowance");
+  const allowance = allowancePercent / 100;
+
+  if (fields.mode === "bags-to-yards") {
+    const bags = parseDecimal(fields.bags);
+    if (bags === null) return fail("Enter a number of bags.", "bags");
+    return calculateMulchBags({ mode: fields.mode, cubicFeetPerBag: bagSize, bags, allowance });
+  }
+  if (fields.mode === "yards-to-bags") {
+    const yards = parseDecimal(fields.yards);
+    if (yards === null) return fail("Enter cubic yards.", "yards");
+    return calculateMulchBags({ mode: fields.mode, cubicFeetPerBag: bagSize, cubicYards: yards, allowance });
+  }
+  const area = parseDecimal(fields.area);
+  if (area === null) return fail("Enter an area in square feet.", "area");
+  const depth = parseDecimal(fields.depth);
+  if (depth === null) return fail("Enter a depth.", "depth");
+  return calculateMulchBags({
+    mode: fields.mode,
+    cubicFeetPerBag: bagSize,
+    areaSqFt: area,
+    depthInches: depth,
+    allowance,
   });
 }

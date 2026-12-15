@@ -8,7 +8,15 @@ import VolumeCalculator from "../components/VolumeCalculator.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { gravelExample } from "../config/examples";
 import { gravelBags, gravelPresets, presetById } from "../lib/calc";
-import { cubicYardsForArea, formatNumber, tonsPerCubicYard, unwrap, volumeOrderFromFields } from "../lib/calc";
+import {
+  cubicYardsForArea,
+  cubicYardsFromShortTons,
+  formatNumber,
+  squareFeetFromShortTons,
+  tonsPerCubicYard,
+  unwrap,
+  volumeOrderFromFields,
+} from "../lib/calc";
 import { calculatorJsonLd, type Faq } from "../lib/seo";
 
 const title = "Gravel Calculator: Cubic Yards, Tons, and Bags";
@@ -46,6 +54,19 @@ const depthRows = [2, 3, 4, 6].map((depth) => ({
   yards: cubicYardsForArea(100, depth, 0),
   withAllowance: cubicYardsForArea(100, depth, 0.1),
 }));
+const crushedStone = 105;
+const tonExamples = [1, 6, 20].map((tons) => ({
+  tons,
+  yards: cubicYardsFromShortTons(tons, crushedStone),
+  at2: squareFeetFromShortTons(tons, crushedStone, 2),
+  at3: squareFeetFromShortTons(tons, crushedStone, 3),
+  at4: squareFeetFromShortTons(tons, crushedStone, 4),
+}));
+const peaAt3 = squareFeetFromShortTons(1, 100, 3);
+const wetAt3 = squareFeetFromShortTons(1, 125, 3);
+const oneTon = tonExamples[0];
+const sixTons = tonExamples[1];
+const twentyTons = tonExamples[2];
 const faqs: Faq[] = [
   {
     question: "How many cubic yards of gravel do I need?",
@@ -76,6 +97,18 @@ const faqs: Faq[] = [
     question: "Should I add extra gravel for compaction?",
     answer:
       "For a decorative layer, a small allowance covers spillage and thin spots. For base that will be compacted, the finished thickness is less than the loose thickness on the truck, so the allowance has to cover that difference. Ten percent means the order is 1.10 times the measured volume. A contractor who specifies a compacted depth can tell you how much loose stone that depth requires.",
+  },
+  {
+    question: "How much area does a ton of gravel cover?",
+    answer: `At the dry crushed-stone figure of 105 pounds per cubic foot, one short ton is 2,000 ÷ (105 × 27) cubic yards, about ${formatNumber(oneTon.yards, 2)} cubic yards. That covers ${formatNumber(oneTon.at2, 2)} square feet at 2 inches, ${formatNumber(oneTon.at3, 2)} square feet at 3 inches, and ${formatNumber(oneTon.at4, 2)} square feet at 4 inches. At 100 pounds per cubic foot, one ton covers ${formatNumber(peaAt3, 0)} square feet at 3 inches. Wet gravel at 125 pounds per cubic foot covers ${formatNumber(wetAt3, 0)} square feet at that depth.`,
+  },
+  {
+    question: "How much is 6 tons of gravel?",
+    answer: `At 105 pounds per cubic foot, 6 short tons are 12,000 ÷ 2,835 cubic yards, about ${formatNumber(sixTons.yards, 2)} cubic yards. At 2 inches that covers ${formatNumber(sixTons.at2, 2)} square feet, at 3 inches ${formatNumber(sixTons.at3, 2)} square feet, and at 4 inches ${formatNumber(sixTons.at4, 2)} square feet. A wetter or denser stone covers less ground per ton.`,
+  },
+  {
+    question: "How much is 20 tons of gravel?",
+    answer: `At 105 pounds per cubic foot, 20 short tons are 40,000 ÷ 2,835 cubic yards, about ${formatNumber(twentyTons.yards, 2)} cubic yards. At 2 inches that covers ${formatNumber(twentyTons.at2, 2)} square feet, at 3 inches ${formatNumber(twentyTons.at3, 2)} square feet, and at 4 inches ${formatNumber(twentyTons.at4, 2)} square feet. The table on this page shows the same three orders.`,
   },
 ];
 ---
@@ -199,6 +232,69 @@ const faqs: Faq[] = [
     <p>
       The price boxes are separate ways to buy the same order: by the cubic yard, by the short
       ton, or by the bag. A quarry ticket and a garden-center bag are different purchases.
+    </p>
+
+    <h2 id="ton-coverage">How much area does a ton of gravel cover?</h2>
+    <p>
+      One short ton of dry crushed stone, at 105 pounds per cubic foot, is about
+      {formatNumber(oneTon.yards, 2)} cubic yards and covers {formatNumber(oneTon.at3, 2)} square
+      feet at 3 inches deep. Cubic yards = short tons × 2,000 ÷ (pounds per cubic foot × 27).
+      Square feet = cubic yards × (324 ÷ depth in inches).
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Dry crushed stone at 105 pounds per cubic foot, before any waste allowance. Yards = tons × 2,000 ÷ 2,835. Square feet = yards × 162, 108, or 81.
+        </caption>
+        <thead>
+          <tr>
+            <th>Short tons</th>
+            <th class="num">Cubic yards</th>
+            <th class="num">Sq ft at 2 in</th>
+            <th class="num">Sq ft at 3 in</th>
+            <th class="num">Sq ft at 4 in</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            tonExamples.map((row) => (
+              <tr>
+                <td>{row.tons}</td>
+                <td class="num">{formatNumber(row.yards, 2)}</td>
+                <td class="num">{formatNumber(row.at2, 2)}</td>
+                <td class="num">{formatNumber(row.at3, 2)}</td>
+                <td class="num">{formatNumber(row.at4, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      At 3 inches, one ton covers {formatNumber(peaAt3, 0)} square feet of pea gravel at 100 pounds
+      per cubic foot, and {formatNumber(wetAt3, 0)} square feet of wet gravel at 125 pounds per
+      cubic foot. The 125 figure is the Engineering Toolbox wet-gravel density. The
+      <a href="/topsoil-calculator/#ton-coverage">topsoil calculator</a> runs the same conversion
+      at a lighter density.
+    </p>
+    <h3>1 ton</h3>
+    <p>
+      2,000 ÷ 2,835 = {formatNumber(oneTon.yards, 2)} cubic yards. Times 162 square feet (one yard
+      at 2 inches) is {formatNumber(oneTon.at2, 2)} square feet. Times 108 is
+      {formatNumber(oneTon.at3, 2)}. Times 81 is {formatNumber(oneTon.at4, 2)}.
+    </p>
+    <h3>6 tons</h3>
+    <p>
+      6 × 2,000 = 12,000 pounds. Divided by 2,835 pounds per cubic yard, that is
+      {formatNumber(sixTons.yards, 2)} cubic yards. At 2, 3, and 4 inches the coverage is
+      {formatNumber(sixTons.at2, 2)}, {formatNumber(sixTons.at3, 2)}, and
+      {formatNumber(sixTons.at4, 2)} square feet.
+    </p>
+    <h3>20 tons</h3>
+    <p>
+      20 × 2,000 = 40,000 pounds. Divided by 2,835, that is {formatNumber(twentyTons.yards, 2)} cubic
+      yards. At 2, 3, and 4 inches the coverage is {formatNumber(twentyTons.at2, 2)},
+      {formatNumber(twentyTons.at3, 2)}, and {formatNumber(twentyTons.at4, 2)} square feet.
     </p>
 
     <h2 id="example">What does the example in the form come out to?</h2>

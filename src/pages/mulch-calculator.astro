@@ -8,7 +8,14 @@ import VolumeCalculator from "../components/VolumeCalculator.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { mulchExample } from "../config/examples";
 import { mulchBags, mulchPresets, presetById } from "../lib/calc";
-import { formatNumber, sqFtPerCubicYard, unwrap, volumeOrderFromFields } from "../lib/calc";
+import {
+  bagsToCubicYards,
+  formatNumber,
+  poundsPerCubicYard,
+  sqFtPerCubicYard,
+  unwrap,
+  volumeOrderFromFields,
+} from "../lib/calc";
 import { calculatorJsonLd, type Faq } from "../lib/seo";
 
 const title = "Mulch Calculator: Cubic Yards and Bags";
@@ -45,6 +52,22 @@ const coverRows = [2, 3, 4].map((depth) => ({
   depth,
   coverage: sqFtPerCubicYard(depth),
 }));
+const bagCounts = [10, 50, 100];
+const bagSizes = [2, 3];
+const bagRows = bagCounts.map((count) => ({
+  count,
+  yards: bagSizes.map((size) => bagsToCubicYards(count, size)),
+}));
+const weightRows = [
+  { label: "Hardwood, light end", density: 15 },
+  { label: "Shredded hardwood preset", density: 22 },
+  { label: "Hardwood, heavy end", density: 30 },
+  { label: "Bark, light end", density: 10 },
+  { label: "Bark, heavy end", density: 20 },
+].map((row) => ({
+  ...row,
+  pounds: poundsPerCubicYard(row.density),
+}));
 const faqs: Faq[] = [
   {
     question: "How much mulch do I need?",
@@ -70,6 +93,18 @@ const faqs: Faq[] = [
     question: "Does mulch need a compaction allowance?",
     answer:
       "No. Mulch is not compacted the way a gravel base is. The allowance is for odd edges and spillage. The form opens at 0 percent so the sample bed is a clean cubic yard. Use 5 to 10 percent for a bed with curves or a lot of tree trunks to work around.",
+  },
+  {
+    question: "How heavy is a yard of mulch?",
+    answer: `A yard of shredded hardwood often weighs about 400 to 800 pounds. That band is about 15 to 30 pounds per cubic foot. Drier, coarser mulch sits toward the light end. Wet mulch and mulch with a lot of fines sit toward the heavy end. The preset of 22 pounds per cubic foot is ${formatNumber(poundsPerCubicYard(22), 0)} pounds per yard. Bark is lighter, about ${formatNumber(poundsPerCubicYard(10), 0)} to ${formatNumber(poundsPerCubicYard(20), 0)} pounds per yard.`,
+  },
+  {
+    question: "How much does mulch weigh per yard?",
+    answer: `Pounds per cubic yard = pounds per cubic foot × 27. At 15, 22, and 30 pounds per cubic foot, a yard of hardwood is ${formatNumber(poundsPerCubicYard(15), 0)}, ${formatNumber(poundsPerCubicYard(22), 0)}, and ${formatNumber(poundsPerCubicYard(30), 0)} pounds. Bark in the 10 to 20 pound band is ${formatNumber(poundsPerCubicYard(10), 0)} to ${formatNumber(poundsPerCubicYard(20), 0)} pounds per yard. Divide pounds by 2,000 for short tons. Use a supplier weight when the load is very wet.`,
+  },
+  {
+    question: "How many yards is 100 bags of mulch?",
+    answer: `One hundred bags of 2 cubic feet are 200 ÷ 27, or ${formatNumber(bagsToCubicYards(100, 2), 2)} cubic yards. One hundred bags of 3 cubic feet are 300 ÷ 27, or ${formatNumber(bagsToCubicYards(100, 3), 2)} cubic yards. The formula is bags × cubic feet per bag ÷ 27. Ten and 50 bags are in the table on this page.`,
   },
 ];
 ---
@@ -171,6 +206,80 @@ const faqs: Faq[] = [
       the price-per-yard field is there for that quote.
     </p>
 
+    <h2 id="mulch-weight">How heavy is a yard of mulch?</h2>
+    <p>
+      A cubic yard of shredded hardwood often weighs about 400 to 800 pounds. Dry, coarse mulch
+      sits toward the light end. Wet mulch and mulch full of fines sit toward the heavy end. At
+      the preset of 22 pounds per cubic foot, one yard is {formatNumber(poundsPerCubicYard(22), 0)} pounds,
+      because pounds per yard = pounds per cubic foot × 27.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Pounds per cubic yard = pounds per cubic foot × 27. The 15 to 30 and 10 to 20 bands are the planning ranges already used for hardwood and bark. Short tons = pounds ÷ 2,000, rounded to three decimal places.
+        </caption>
+        <thead>
+          <tr>
+            <th>Planning figure</th>
+            <th class="num">lb/cu ft</th>
+            <th class="num">Pounds per yard</th>
+            <th class="num">Short tons</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            weightRows.map((row) => (
+              <tr>
+                <td>{row.label}</td>
+                <td class="num">{row.density}</td>
+                <td class="num">{formatNumber(row.pounds, 0)}</td>
+                <td class="num">{formatNumber(row.pounds / 2000, 3)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Bark at 10 to 20 pounds per cubic foot is the Engineering Toolbox range for bark and wood
+      refuse. The hardwood band is wider because moisture and fines move the load. The weight is a
+      hauling check. Mulch is ordered by the cubic yard or the bag, not by the ton.
+    </p>
+
+    <h2 id="bags-to-yards">How many yards is 100 bags of mulch?</h2>
+    <p>
+      One hundred bags of 2 cubic feet are {formatNumber(bagsToCubicYards(100, 2), 2)} cubic yards.
+      The same count of 3 cubic foot bags is {formatNumber(bagsToCubicYards(100, 3), 2)} cubic
+      yards. Cubic yards = bags × cubic feet per bag ÷ 27.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>Bags converted to cubic yards. Cubic yards = bags × bag size ÷ 27, rounded to two decimal places.</caption>
+        <thead>
+          <tr>
+            <th>Bags</th>
+            <th class="num">2 cu ft bags</th>
+            <th class="num">3 cu ft bags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            bagRows.map((row) => (
+              <tr>
+                <td>{row.count}</td>
+                {row.yards.map((yards) => <td class="num">{formatNumber(yards, 2)}</td>)}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The <a href="/mulch-bags-to-cubic-yards/">mulch bags to cubic yards converter</a> also handles
+      1.5 cubic foot bags, converts yards back into bags, and counts bags for a bed at a depth you
+      choose.
+    </p>
+
     <h2>How do I measure a bed?</h2>
     <ul>
       <li>Rectangle: length times width of the bed, not of the whole yard.</li>
@@ -192,10 +301,10 @@ const faqs: Faq[] = [
       {example.bags.find((bag) => bag.id === "three-cu-ft")?.count} bags of 3 cubic feet.
     </p>
     <p>
-      The weight in the result is a hauling check, not the way mulch is sold. Shredded hardwood
-      varies from about 400 to 800 pounds per cubic yard with moisture and fines. The preset uses
-      22 pounds per cubic foot, about 600 pounds per yard, in the middle of that band. Bark nuggets
-      are lighter. Confirm a heavy, wet load against the payload sticker in the truck.
+      The weight in the result is a hauling check, not the way mulch is sold. The weight table
+      above puts the 22 pound preset at {formatNumber(poundsPerCubicYard(22), 0)} pounds per yard,
+      inside the usual 400 to 800 pound band. Confirm a heavy, wet load against the payload sticker
+      in the truck.
     </p>
 
     <AdSlot slotId="mulch-banner" size="banner" />
