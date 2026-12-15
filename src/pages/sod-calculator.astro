@@ -7,7 +7,7 @@ import RelatedTools from "../components/RelatedTools.astro";
 import SodCalculator from "../components/SodCalculator.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { sodExample } from "../config/examples";
-import { formatNumber, sodOrderFromFields, unwrap } from "../lib/calc";
+import { formatNumber, POUNDS_PER_SHORT_TON, sodOrderFromFields, unwrap } from "../lib/calc";
 import { calculatorJsonLd, type Faq } from "../lib/seo";
 
 const title = "Sod Calculator: Square Feet, Pallets, and Rolls";
@@ -36,6 +36,21 @@ const example = unwrap(
     pricePerPallet: "",
   }),
 );
+const rollSqFt = 10;
+const slabSqFt = (16 * 24) / 144;
+const palletRows = [400, 450, 500].map((sqFt) => ({
+  sqFt,
+  rolls: sqFt / rollSqFt,
+  slabs: sqFt / slabSqFt,
+}));
+const weightPieces = [
+  { label: "10 sq ft roll", sqFt: rollSqFt },
+  { label: "16 by 24 inch slab", sqFt: slabSqFt },
+  { label: "450 sq ft pallet", sqFt: 450 },
+  { label: "500 sq ft pallet", sqFt: 500 },
+];
+const lightRate = 3;
+const heavyRate = 5;
 const faqs: Faq[] = [
   {
     question: "How much sod do I need?",
@@ -43,9 +58,9 @@ const faqs: Faq[] = [
       "Measure the lawn in square feet and add a waste allowance for cuts. A 30 by 15 foot rectangle is 450 square feet. Five percent for trimming brings the order to 472.5 square feet.",
   },
   {
-    question: "How many square feet are on a pallet of sod?",
+    question: "How much does a pallet of sod cover?",
     answer:
-      "A common US pallet is about 450 square feet, often 45 rolls of about 10 square feet (2 feet by 5 feet). Farms also sell 400 and 500 square foot pallets. Change both sizes in the form to match the farm. Big-roll sod, laid by machine, is a different product and is not what the roll field assumes.",
+      "A common US pallet covers about 450 square feet, often 45 rolls of about 10 square feet (2 feet by 5 feet). Farms also sell 400 and 500 square foot pallets, which are 40 and 50 of those rolls. A 16 by 24 inch slab is 8/3 square feet, and 150 slabs are exactly 400 square feet. Big-roll sod, laid by machine, is a different product. Confirm the square feet and the piece count with the farm.",
   },
   {
     question: "Why does a 450 square foot lawn come out to 2 pallets?",
@@ -58,9 +73,13 @@ const faqs: Faq[] = [
       "About 5 percent for a simple rectangle, and closer to 10 percent when the lawn has curves, tree rings, or a lot of trimming around beds. The extra is the pieces you cut off. Sod does not need a compaction allowance.",
   },
   {
-    question: "How many rolls of sod are in a pallet?",
+    question: "How many rolls of sod are on a pallet?",
     answer:
-      "At 450 square feet per pallet and 10 square feet per roll, 45 rolls. Both numbers are editable because farms cut different pieces, including smaller slabs. Set the roll size to the piece you will actually handle.",
+      "At 450 square feet per pallet and 10 square feet per roll, 45 rolls. A 400 square foot pallet is 40 rolls, and a 500 square foot pallet is 50. Rolls = pallet square feet ÷ square feet per roll. For slabs, divide by the slab size instead. A 16 by 24 inch slab is about 2.67 square feet. Set the roll size in the form to the piece you will actually handle.",
+  },
+  {
+    question: "How much does sod weigh?",
+    answer: `There is no single official weight. Fresh sod is commonly planned at about 3 to 5 pounds per square foot, so a 10 square foot roll is about 30 to 50 pounds and a 450 square foot pallet is about ${formatNumber(450 * lightRate, 0)} to ${formatNumber(450 * heavyRate, 0)} pounds (${formatNumber((450 * lightRate) / POUNDS_PER_SHORT_TON, 2)} to ${formatNumber((450 * heavyRate) / POUNDS_PER_SHORT_TON, 2)} short tons). Fresh, wet sod sits toward the heavy end. Sod that has dried on the pallet is lighter and is harder to establish. Ask the farm for the pallet you will receive.`,
   },
 ];
 ---
@@ -128,9 +147,96 @@ const faqs: Faq[] = [
       are often the cheaper way to cover a few percent of overflow.
     </p>
     <p>
-      A pallet of fresh sod is a compact, wet load, often well over a thousand pounds. Plan on
-      delivery, and install it the day it arrives. Sod heats up on the pallet. Water it as it goes
-      down, the same day.
+      A fresh pallet is a heavy, wet load. The weight section below is a planning range, not a
+      scale ticket. Plan on delivery, and install sod the day it arrives. Sod heats up on the
+      pallet. Water it as it goes down, the same day.
+    </p>
+    <p>
+      If you already measured the lawn in square feet, the
+      <a href="/how-much-does-a-pallet-of-sod-cover/">pallet of sod coverage calculator</a>
+      estimates pallets and rolls from that area.
+    </p>
+
+    <h2 id="pallet-coverage">How much does a pallet of sod cover?</h2>
+    <p>
+      A common US pallet covers about 450 square feet. That is 45 rolls when each roll is 10 square
+      feet. Farms also sell about 400 and 500 square feet, and the piece count changes with the
+      cut, so confirm both numbers with your supplier.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Typical coverage. Rolls = pallet square feet ÷ 10. A 16 by 24 inch slab is 16 × 24 ÷ 144 square feet, and slabs = pallet square feet ÷ that size.
+        </caption>
+        <thead>
+          <tr>
+            <th>Pallet</th>
+            <th class="num">10 sq ft rolls</th>
+            <th class="num">16 by 24 inch slabs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            palletRows.map((row) => (
+              <tr>
+                <td>{formatNumber(row.sqFt, 0)} sq ft</td>
+                <td class="num">{formatNumber(row.rolls, 0)}</td>
+                <td class="num">{formatNumber(row.slabs, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      One hundred fifty slabs are exactly 400 square feet. A 450 square foot total is
+      {formatNumber(450 / slabSqFt, 2)} slabs, so a farm that sells whole slabs will pick a nearby
+      piece count. The
+      <a href="/how-much-does-a-pallet-of-sod-cover/">pallet coverage page</a> uses this table and
+      a calculator that starts from square feet.
+    </p>
+
+    <h2 id="sod-weight">How much does sod weigh?</h2>
+    <p>
+      Fresh sod is commonly planned at about 3 to 5 pounds per square foot. A 10 square foot roll
+      is then about 30 to 50 pounds, and a 450 square foot pallet is about
+      {formatNumber(450 * lightRate, 0)} to {formatNumber(450 * heavyRate, 0)} pounds. Sod cut the
+      same morning, with wet soil on the roots, sits toward the heavy end. A roll that has dried
+      on the pallet weighs less, and it is a poorer piece to lay. There is no single official
+      weight. Use the farm’s number when it prints one.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Planning weights. Pounds = square feet × 3, or square feet × 5. Short tons = pounds ÷ 2,000.
+        </caption>
+        <thead>
+          <tr>
+            <th>Piece</th>
+            <th class="num">Sq ft</th>
+            <th class="num">At 3 lb/sq ft</th>
+            <th class="num">At 5 lb/sq ft</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            weightPieces.map((piece) => (
+              <tr>
+                <td>{piece.label}</td>
+                <td class="num">{formatNumber(piece.sqFt, 2)}</td>
+                <td class="num">{formatNumber(piece.sqFt * lightRate, 2)} lb</td>
+                <td class="num">{formatNumber(piece.sqFt * heavyRate, 2)} lb</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A 450 square foot pallet at the light end of that band is
+      {formatNumber((450 * lightRate) / POUNDS_PER_SHORT_TON, 2)} short tons. At the heavy end it
+      is {formatNumber((450 * heavyRate) / POUNDS_PER_SHORT_TON, 2)} short tons. Treat a fresh
+      pallet as a compact load that wants a truck, not a long carry from the curb.
     </p>
 
     <h2 id="example">What does the example in the form come out to?</h2>

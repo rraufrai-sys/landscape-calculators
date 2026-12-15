@@ -1,0 +1,132 @@
+---
+import { areaSodOrderFromFields, formatNumber, sodMeasureNote, summarizeSod, unwrap } from "../lib/calc";
+
+interface Props {
+  area: number;
+  allowancePercent: number;
+  sqFtPerPallet: number;
+  sqFtPerPiece: number;
+}
+
+const { area, allowancePercent, sqFtPerPallet, sqFtPerPiece } = Astro.props;
+const order = unwrap(
+  areaSodOrderFromFields({
+    area: String(area),
+    allowancePercent: String(allowancePercent),
+    sqFtPerPallet: String(sqFtPerPallet),
+    sqFtPerPiece: String(sqFtPerPiece),
+    pieceName: "rolls",
+  }),
+);
+---
+
+<form class="calculator" data-calculator="sod-pallet" novalidate autocomplete="off">
+  <div class="calculator__inputs">
+    <p class="field-help">
+      Enter the lawn in square feet. Pallet and roll sizes stay in square feet, because that is how
+      US farms sell sod.
+    </p>
+    <div class="fields fields--split">
+      <div class="field">
+        <label for="sod-area">Lawn area (sq ft)</label>
+        <input id="sod-area" name="area" type="text" inputmode="decimal" value={area} />
+      </div>
+      <div class="field">
+        <label for="sod-allowance">Waste allowance (%)</label>
+        <input
+          id="sod-allowance"
+          name="allowance"
+          type="text"
+          inputmode="decimal"
+          value={allowancePercent}
+          aria-describedby="sod-allowance-help"
+        />
+        <p class="field-help" id="sod-allowance-help">
+          About 5 percent for a simple rectangle, and closer to 10 percent for curves and tight trimming.
+        </p>
+      </div>
+      <div class="field">
+        <label for="sod-pallet">Pallet size (sq ft)</label>
+        <input
+          id="sod-pallet"
+          name="pallet"
+          type="text"
+          inputmode="decimal"
+          value={sqFtPerPallet}
+          aria-describedby="sod-pallet-help"
+        />
+        <p class="field-help" id="sod-pallet-help">
+          Many US farms sell about 450 square feet per pallet. Some sell 400 or 500. Use the number
+          on the farm’s ticket.
+        </p>
+      </div>
+      <div class="field">
+        <label for="sod-piece">Roll size (sq ft)</label>
+        <input
+          id="sod-piece"
+          name="piece"
+          type="text"
+          inputmode="decimal"
+          value={sqFtPerPiece}
+          aria-describedby="sod-piece-help"
+        />
+        <p class="field-help" id="sod-piece-help">
+          A common roll is 10 square feet, often 2 feet by 5 feet. For a 16 by 24 inch slab, enter
+          about 2.67.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="calculator__extras">
+    <button class="button" type="submit">Update results</button>
+    <p class="field-help">Results update as you type. The measurements start as a worked example.</p>
+    <noscript>
+      <p class="field-help">
+        JavaScript is off, so the result stays on the example already filled in. The working under the
+        numbers is that example.
+      </p>
+    </noscript>
+  </div>
+
+  <div class="results">
+    <h2>Results</h2>
+    <p class="results__lead" id="calc-error" data-out="summary" aria-live="polite" aria-atomic="true">
+      {summarizeSod(order)}
+    </p>
+    <dl class="stat-grid">
+      <div>
+        <dt>Square feet to order</dt>
+        <dd data-out="order-area">{formatNumber(order.orderedSqFt, 1)}</dd>
+      </div>
+      <div>
+        <dt>Pallets to order</dt>
+        <dd data-out="pallets">{formatNumber(order.palletsToOrder, 0)}</dd>
+      </div>
+      <div>
+        <dt>Exact pallets</dt>
+        <dd data-out="exact-pallets">{formatNumber(order.exactPallets, 2)}</dd>
+      </div>
+      <div>
+        <dt>Rolls to order</dt>
+        <dd data-out="pieces">{formatNumber(order.piecesToOrder, 0)}</dd>
+      </div>
+    </dl>
+    <p class="field-help" data-out="measure">{sodMeasureNote(order)}</p>
+    <p class="note" data-out="pallet-note" hidden={order.partialPalletNote === null}>
+      {order.partialPalletNote}
+    </p>
+    <h3>Working</h3>
+    <ol data-out="steps">
+      {order.steps.map((step) => <li>{step}</li>)}
+    </ol>
+    <p class="results__source">
+      <a href="/methodology/">Formulas and assumptions</a>
+    </p>
+  </div>
+</form>
+
+<script>
+  import { bindSodPalletCalculators } from "../scripts/sod-pallet-calculator";
+  bindSodPalletCalculators();
+</script>

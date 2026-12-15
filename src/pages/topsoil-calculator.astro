@@ -8,7 +8,15 @@ import VolumeCalculator from "../components/VolumeCalculator.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { soilExample } from "../config/examples";
 import { soilBags, soilPresets, presetById } from "../lib/calc";
-import { cubicYardsForArea, formatNumber, unwrap, volumeOrderFromFields } from "../lib/calc";
+import {
+  cubicYardsForArea,
+  cubicYardsFromShortTons,
+  formatNumber,
+  poundsPerCubicYard,
+  squareFeetFromShortTons,
+  unwrap,
+  volumeOrderFromFields,
+} from "../lib/calc";
 import { calculatorJsonLd, type Faq } from "../lib/seo";
 
 const title = "Topsoil Calculator: Cubic Yards, Tons, and Bags";
@@ -50,6 +58,20 @@ const depthRows = [
   ...row,
   yardsPerHundred: cubicYardsForArea(100, row.depth, 0),
 }));
+const soilWeightRows = [
+  { label: "Garden soil blend", density: 65 },
+  { label: "Fill dirt, loose dry", density: 76 },
+  { label: "Screened topsoil", density: 80 },
+  { label: "Wet delivered soil", density: 100 },
+].map((row) => ({
+  ...row,
+  pounds: poundsPerCubicYard(row.density),
+}));
+const topsoilTonDepths = [2, 3, 4].map((depth) => ({
+  depth,
+  sqFt: squareFeetFromShortTons(1, 80, depth),
+}));
+const screenedTonYards = cubicYardsFromShortTons(1, 80);
 const faqs: Faq[] = [
   {
     question: "How much topsoil do I need?",
@@ -75,6 +97,10 @@ const faqs: Faq[] = [
     question: "Should I order extra soil for settling?",
     answer:
       "Soil settles after it is watered, and the bottom of a bed is rarely flat. Ten percent is a modest allowance for that. It is included in the raised-bed example. It does not replace measuring the inside length, width, and the height you will actually fill.",
+  },
+  {
+    question: "How much area does a ton of topsoil cover?",
+    answer: `At 80 pounds per cubic foot, one short ton is 2,000 ÷ 2,160 cubic yards, about ${formatNumber(screenedTonYards, 2)} cubic yards. That covers ${formatNumber(topsoilTonDepths[0].sqFt, 0)} square feet at 2 inches, ${formatNumber(topsoilTonDepths[1].sqFt, 0)} square feet at 3 inches, and ${formatNumber(topsoilTonDepths[2].sqFt, 0)} square feet at 4 inches. One cubic yard at this density weighs ${formatNumber(poundsPerCubicYard(80), 0)} pounds, or ${formatNumber(poundsPerCubicYard(80) / 2000, 2)} short tons. Wetter soil weighs more and covers less area per ton.`,
   },
 ];
 ---
@@ -163,6 +189,71 @@ const faqs: Faq[] = [
         </tbody>
       </table>
     </div>
+
+    <h2 id="ton-coverage">How much does a ton of topsoil cover?</h2>
+    <p>
+      At the screened topsoil preset of 80 pounds per cubic foot, one cubic yard weighs
+      {formatNumber(poundsPerCubicYard(80) / 2000, 2)} short tons, and one short ton covers
+      {formatNumber(topsoilTonDepths[1].sqFt, 0)} square feet at 3 inches deep. Pounds per yard =
+      pounds per cubic foot × 27. Cubic yards per ton = 2,000 ÷ that pound weight. Square feet =
+      cubic yards × (324 ÷ depth in inches).
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Weight of one cubic yard. Pounds = pounds per cubic foot × 27. Short tons = pounds ÷ 2,000, rounded to three decimal places. These are the same planning densities the calculator uses, plus the heavy end of the published topsoil band.
+        </caption>
+        <thead>
+          <tr>
+            <th>Material</th>
+            <th class="num">lb/cu ft</th>
+            <th class="num">Pounds per yard</th>
+            <th class="num">Short tons</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            soilWeightRows.map((row) => (
+              <tr>
+                <td>{row.label}</td>
+                <td class="num">{row.density}</td>
+                <td class="num">{formatNumber(row.pounds, 0)}</td>
+                <td class="num">{formatNumber(row.pounds / 2000, 3)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          One short ton of screened topsoil at 80 pounds per cubic foot. Yards per ton = 2,000 ÷ 2,160. Square feet = that yardage × 162, 108, or 81.
+        </caption>
+        <thead>
+          <tr>
+            <th>Depth</th>
+            <th class="num">Square feet</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            topsoilTonDepths.map((row) => (
+              <tr>
+                <td>{row.depth} inches</td>
+                <td class="num">{formatNumber(row.sqFt, 0)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      At 100 pounds per cubic foot, one ton covers {formatNumber(squareFeetFromShortTons(1, 100, 3), 0)} square
+      feet at 3 inches instead of {formatNumber(topsoilTonDepths[1].sqFt, 0)}. Gravel is heavier
+      still. The <a href="/gravel-calculator/#ton-coverage">gravel calculator</a> uses this same
+      coverage rule with stone densities.
+    </p>
 
     <h2 id="formula">How do tons and bags follow from the yards?</h2>
     <p>

@@ -30,3 +30,21 @@ export const sodExample = {
   sqFtPerPallet: 450,
   sqFtPerPiece: 10,
 } as const;
+
+/** Square-foot total used by the pallet coverage page. */
+export const sodPalletExample = {
+  areaSqFt: 1000,
+  allowancePercent: 5,
+  sqFtPerPallet: 450,
+  sqFtPerPiece: 10,
+} as const;
+
+/** Bag stack used by the mulch bags converter. The area fields are the bed-area mode. */
+export const mulchBagExample = {
+  bags: 100,
+  bagCubicFeet: 2,
+  yards: 1,
+  areaSqFt: 108,
+  depthInches: 3,
+  allowancePercent: 0,
+} as const;

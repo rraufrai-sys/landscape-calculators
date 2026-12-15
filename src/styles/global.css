@@ -295,6 +295,15 @@ a:hover {
   border-radius: 999px;
 }
 
+.segmented--choices {
+  flex-wrap: wrap;
+  border-radius: 18px;
+}
+
+.segmented--choices .segment {
+  flex: 1 1 8.5rem;
+}
+
 .segment {
   position: relative;
   flex: 1;

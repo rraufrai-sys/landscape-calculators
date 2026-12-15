@@ -39,4 +39,20 @@ export const tools: readonly Tool[] = [
     detail:
       "Order area with a waste allowance, using a pallet size and roll size you can change to match the farm.",
   },
+  {
+    href: "/how-much-does-a-pallet-of-sod-cover/",
+    name: "Pallet of sod coverage",
+    shortName: "Sod pallet",
+    summary: "Square feet per pallet, then pallets and rolls for an area.",
+    detail:
+      "Typical pallet and roll sizes, plus a calculator that turns a square-foot lawn and a waste percent into pallets and rolls.",
+  },
+  {
+    href: "/mulch-bags-to-cubic-yards/",
+    name: "Mulch bags to cubic yards",
+    shortName: "Mulch bags",
+    summary: "1.5, 2, and 3 cubic foot bags, yards, and bed coverage.",
+    detail:
+      "Convert bags to cubic yards and back, or count bags for a bed at a depth you choose.",
+  },
 ] as const;

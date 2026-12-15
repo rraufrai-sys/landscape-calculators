@@ -1,0 +1,178 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import Limitations from "../components/Limitations.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import SodPalletCalculator from "../components/SodPalletCalculator.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { sodPalletExample } from "../config/examples";
+import { areaSodOrderFromFields, formatNumber, POUNDS_PER_SHORT_TON, unwrap } from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "How Much Does a Pallet of Sod Cover?";
+const description =
+  "A common pallet covers about 450 square feet. Enter your lawn area and a waste percent to estimate pallets and rolls. Confirm the size with the farm.";
+const answer =
+  "A common US pallet covers about 450 square feet, often 45 rolls of 10 square feet each. Some farms sell 400 or 500 square feet, or smaller slabs. Add your waste allowance to the lawn area and divide by the pallet size on the ticket. Divide that order area by the roll size. Counts round up.";
+const howToName = "How do I use this pallet calculator?";
+const howToSteps = [
+  "Enter the lawn area in square feet. For a rectangle, that is length times width. Add the pieces of an irregular lawn.",
+  "Set the waste allowance. About 5 percent fits a simple rectangle. Curves often need closer to 10 percent.",
+  "Match the pallet size and roll size to the farm ticket. The defaults are 450 and 10 square feet.",
+];
+const pathname = "/how-much-does-a-pallet-of-sod-cover/";
+const crumb = "Pallet of Sod";
+const rollSqFt = 10;
+const slabSqFt = (16 * 24) / 144;
+const palletRows = [400, 450, 500].map((sqFt) => ({
+  sqFt,
+  rolls: sqFt / rollSqFt,
+  slabs: sqFt / slabSqFt,
+}));
+const example = unwrap(
+  areaSodOrderFromFields({
+    area: String(sodPalletExample.areaSqFt),
+    allowancePercent: String(sodPalletExample.allowancePercent),
+    sqFtPerPallet: String(sodPalletExample.sqFtPerPallet),
+    sqFtPerPiece: String(sodPalletExample.sqFtPerPiece),
+    pieceName: "rolls",
+  }),
+);
+const lightPallet = 450 * 3;
+const heavyPallet = 450 * 5;
+const faqs: Faq[] = [
+  {
+    question: "How much does a pallet of sod cover?",
+    answer:
+      "A common US pallet covers about 450 square feet. Farms also sell about 400 and 500 square feet. At 10 square feet per roll, those pallets are 40, 45, and 50 rolls. Coverage is not the same at every farm, so use the square feet printed on the ticket.",
+  },
+  {
+    question: "How many rolls of sod are on a pallet?",
+    answer:
+      "Divide the pallet’s square feet by the square feet of one roll. A 450 square foot pallet of 10 square foot rolls is 45 rolls. A 400 square foot pallet is 40 rolls, and a 500 square foot pallet is 50. A 16 by 24 inch slab is 8/3 square feet, and 150 of those slabs are exactly 400 square feet.",
+  },
+  {
+    question: "How much does a pallet of sod weigh?",
+    answer: `There is no single official weight. Fresh sod is commonly planned at about 3 to 5 pounds per square foot, so a 450 square foot pallet is about ${formatNumber(lightPallet, 0)} to ${formatNumber(heavyPallet, 0)} pounds (${formatNumber(lightPallet / POUNDS_PER_SHORT_TON, 2)} to ${formatNumber(heavyPallet / POUNDS_PER_SHORT_TON, 2)} short tons). Fresh, wet sod sits toward the heavy end. Sod that has dried on the pallet is lighter. Ask the farm before you plan to move it yourself.`,
+  },
+  {
+    question: "How much extra sod should I order for cuts?",
+    answer:
+      "About 5 percent for a simple rectangle, and closer to 10 percent when the lawn has curves, tree rings, or a lot of trimming. The allowance is the pieces you cut off. Sod does not need a compaction allowance. Counts round up to a whole pallet and a whole roll.",
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>How Much Does a Pallet of Sod Cover?</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <SodPalletCalculator
+      area={sodPalletExample.areaSqFt}
+      allowancePercent={sodPalletExample.allowancePercent}
+      sqFtPerPallet={sodPalletExample.sqFtPerPallet}
+      sqFtPerPiece={sodPalletExample.sqFtPerPiece}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How many square feet does one pallet cover?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="sod-pallet-rectangle" />
+
+    <h2 id="coverage">How many rolls or slabs are on a pallet?</h2>
+    <p>
+      Rolls per pallet equal pallet square feet divided by square feet per roll. A common roll is 2
+      feet by 5 feet, which is 10 square feet, so a 450 square foot pallet is 45 rolls. Farms do
+      not all cut the same pallet. Confirm the square feet and the piece count with your supplier
+      before you order.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Typical pallet coverage. Rolls = pallet square feet ÷ 10. Slabs = pallet square feet ÷ (16 × 24 ÷ 144).
+        </caption>
+        <thead>
+          <tr>
+            <th>Pallet</th>
+            <th class="num">10 sq ft rolls</th>
+            <th class="num">16 by 24 inch slabs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            palletRows.map((row) => (
+              <tr>
+                <td>{formatNumber(row.sqFt, 0)} sq ft</td>
+                <td class="num">{formatNumber(row.rolls, 0)}</td>
+                <td class="num">{formatNumber(row.slabs, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A 16 by 24 inch slab is 16 × 24 ÷ 144 = 8/3 square feet, about {formatNumber(slabSqFt, 2)}.
+      One hundred fifty of those slabs are exactly 400 square feet. A 450 square foot total is
+      {formatNumber(450 / slabSqFt, 2)} slabs, which is not a whole pallet, so a farm that sells
+      whole slabs will use a nearby piece count. The roll column is the usual hand-laid product.
+      Big-roll sod, installed by machine, is a different size and is not in this table.
+    </p>
+    <p>
+      The form above starts from an area you already measured. To start from length and width, or
+      from a circle or a triangle, use the <a href="/sod-calculator/">sod calculator</a>. It uses
+      the same pallet and roll division.
+    </p>
+
+    <h2 id="weight">How much does that pallet weigh?</h2>
+    <p>
+      A fresh 450 square foot pallet at 3 to 5 pounds per square foot weighs about
+      {formatNumber(lightPallet, 0)} to {formatNumber(heavyPallet, 0)} pounds, or
+      {formatNumber(lightPallet / POUNDS_PER_SHORT_TON, 2)} to
+      {formatNumber(heavyPallet / POUNDS_PER_SHORT_TON, 2)} short tons. Freshly cut sod holds soil
+      moisture, so it sits toward the heavy end. A pallet that has dried in the sun weighs less,
+      and dried sod is also harder to establish. Pounds = square feet × pounds per square foot.
+      Short tons = pounds ÷ 2,000. The
+      <a href="/sod-calculator/#sod-weight">sod calculator weight section</a> shows the same band
+      for a roll, a slab, and a pallet. Plan on delivery, and lay the sod the day it arrives.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {formatNumber(sodPalletExample.areaSqFt, 0)} square feet plus a
+      {sodPalletExample.allowancePercent} percent allowance is
+      {formatNumber(example.orderedSqFt, 1)} square feet. Divided by a
+      {sodPalletExample.sqFtPerPallet} square foot pallet, that is
+      {formatNumber(example.exactPallets, 2)} pallets, so the order is {example.palletsToOrder} pallets
+      if the farm sells only whole pallets. At {sodPalletExample.sqFtPerPiece} square feet per roll,
+      the order is {example.piecesToOrder} rolls exactly. The last pallet would be only partly full,
+      which is why the note under the result tells you to ask about loose rolls.
+    </p>
+
+    <AdSlot slotId="sod-pallet-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>

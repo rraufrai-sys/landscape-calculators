@@ -32,6 +32,8 @@ The public email is `r.rauf.rai@gmail.com`, on the contact page. Abdul Rauf publ
 | `/mulch-calculator/` | Cubic yards, 2 cu ft bags, 3 cu ft bags |
 | `/topsoil-calculator/` | Cubic yards, short tons, 1 cu ft, 0.75 cu ft, and 40 lb bags. `/soil-calculator` redirects here |
 | `/sod-calculator/` | Square feet, pallets, and rolls |
+| `/how-much-does-a-pallet-of-sod-cover/` | Pallets and rolls from a square-foot area, plus a coverage table |
+| `/mulch-bags-to-cubic-yards/` | 1.5, 2, and 3 cubic foot bags to cubic yards, and bags for an area |
 
 Each volume calculator takes a rectangle, circle, or triangle, a depth, an editable density, and a waste or compaction allowance. Optional prices estimate material cost by the yard, the short ton, or the bag. The metric switch converts the measurements you type. Order quantities stay in the US units suppliers sell.
 

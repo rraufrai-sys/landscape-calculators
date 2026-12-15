@@ -116,10 +116,12 @@ const groups: { heading: string; presets: readonly DensityPreset[] }[] = [
     </p>
     <p>
       A price per cubic yard is multiplied by ordered yards. A price per short ton is multiplied by
-      ordered tons. A price per bag is multiplied by the rounded-up bag count. A sod price per
+      ordered tons.       A price per bag is multiplied by the rounded-up bag count. A sod price per
       square foot uses the order area, and a price per pallet uses whole pallets. Each price is a
       separate estimate. Delivery, tax, fabric, edging, and labor are not included. Displayed money
-      is rounded to the cent.
+      is rounded to the cent. A 1.5 cubic foot bag is 1.5 ÷ 27 of a yard, or 18 bags per cubic
+      yard. The <a href="/mulch-bags-to-cubic-yards/">mulch bags page</a> converts 1.5, 2, and 3
+      cubic foot bags in either direction.
     </p>
 
     <h2>Densities</h2>
@@ -198,8 +200,13 @@ const groups: { heading: string; presets: readonly DensityPreset[] }[] = [
       A pallet of about 450 square feet, in rolls of about 10 square feet, is a common US sales
       unit. It is not a standard you can look up the way you can look up the foot. Farms also sell
       400 and 500 square foot pallets and smaller slabs. Both sizes are fields in the calculator
-      for that reason. The default 5 percent waste allowance is a planning figure for ordinary edge
-      cuts on a rectangle. Curved layouts waste more.
+      for that reason. A 16 by 24 inch slab is 16 × 24 ÷ 144 square feet, which is 8/3. One
+      hundred fifty of those slabs are exactly 400 square feet. Fresh sod weight is not a fixed
+      conversion. The sod pages use a planning band of about 3 to 5 pounds per square foot and
+      show pounds = square feet × that rate. The
+      <a href="/how-much-does-a-pallet-of-sod-cover/">pallet coverage page</a> estimates pallets
+      from a square-foot total. The default 5 percent waste allowance is a planning figure for
+      ordinary edge cuts on a rectangle. Curved layouts waste more.
     </p>
 
     <h2>Rounding and what the tools will not do</h2>
