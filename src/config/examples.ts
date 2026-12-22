@@ -48,3 +48,20 @@ export const mulchBagExample = {
   depthInches: 3,
   allowancePercent: 0,
 } as const;
+
+/** One short ton of crushed stone, used by the ton-coverage page. */
+export const gravelTonExample = {
+  tons: 1,
+  depthInches: 3,
+  presetId: "crushed-stone",
+  pathWidthFeet: 10,
+} as const;
+
+/** One cubic yard of damp hardwood bark, used by the mulch-weight page. */
+export const mulchWeightExample = {
+  yards: 1,
+  bags: 14,
+  bagCubicFeet: 2,
+  presetId: "hardwood-bark",
+  moisture: "damp",
+} as const;

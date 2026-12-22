@@ -34,6 +34,8 @@ The public email is `r.rauf.rai@gmail.com`, on the contact page. Abdul Rauf publ
 | `/sod-calculator/` | Square feet, pallets, and rolls |
 | `/how-much-does-a-pallet-of-sod-cover/` | Pallets and rolls from a square-foot area, plus a coverage table |
 | `/mulch-bags-to-cubic-yards/` | 1.5, 2, and 3 cubic foot bags to cubic yards, and bags for an area |
+| `/how-much-does-a-ton-of-gravel-cover/` | Square feet and square meters from tons of gravel, depth, and density |
+| `/how-much-does-a-yard-of-mulch-weigh/` | Pounds, short tons, and kilograms for yards or bags of mulch |
 
 Each volume calculator takes a rectangle, circle, or triangle, a depth, an editable density, and a waste or compaction allowance. Optional prices estimate material cost by the yard, the short ton, or the bag. The metric switch converts the measurements you type. Order quantities stay in the US units suppliers sell.
 

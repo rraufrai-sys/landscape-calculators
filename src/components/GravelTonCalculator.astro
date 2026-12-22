@@ -1,0 +1,186 @@
+---
+import {
+  formatNumber,
+  gravelCoverFromFields,
+  presetById,
+  summarizeGravelCover,
+  unwrap,
+  type DensityPreset,
+} from "../lib/calc";
+
+interface Props {
+  tons: number;
+  depthInches: number;
+  pathWidthFeet: number;
+  presets: readonly DensityPreset[];
+  defaultPresetId: string;
+}
+
+const { tons, depthInches, pathWidthFeet, presets, defaultPresetId } = Astro.props;
+const preset = presetById(presets, defaultPresetId);
+const order = unwrap(
+  gravelCoverFromFields({
+    tons: String(tons),
+    depth: String(depthInches),
+    density: String(preset.poundsPerCubicFoot),
+    pathWidth: String(pathWidthFeet),
+  }),
+);
+const depthChoices = [1, 2, 3, 4] as const;
+const depthIsPreset = depthChoices.includes(depthInches as (typeof depthChoices)[number]);
+const config = JSON.stringify({
+  presets: presets.map((item) => ({
+    id: item.id,
+    name: item.name,
+    poundsPerCubicFoot: item.poundsPerCubicFoot,
+    guidance: item.guidance,
+  })),
+});
+---
+
+<form class="calculator" data-calculator="gravel-ton" data-config={config} novalidate autocomplete="off">
+  <div class="calculator__inputs">
+    <p class="field-help">
+      Enter short tons. A short ton is 2,000 pounds. Coverage uses the density of the stone you choose.
+    </p>
+    <div class="fields fields--split">
+      <div class="field">
+        <label for="gravel-tons">Gravel (short tons)</label>
+        <input id="gravel-tons" name="tons" type="text" inputmode="decimal" value={tons} />
+      </div>
+      <div class="field">
+        <label for="gravel-path-width">Path or driveway width (feet)</label>
+        <input
+          id="gravel-path-width"
+          name="pathWidth"
+          type="text"
+          inputmode="decimal"
+          value={pathWidthFeet}
+          aria-describedby="gravel-path-help"
+        />
+        <p class="field-help" id="gravel-path-help">
+          Used only for the length estimate. A walkway is often 3 to 4 feet. A single-car drive is often about 10 feet.
+        </p>
+      </div>
+    </div>
+
+    <fieldset class="segmented segmented--choices">
+      <legend class="visually-hidden">Depth</legend>
+      {
+        depthChoices.map((depth) => (
+          <label class="segment">
+            <input type="radio" name="depthPreset" value={String(depth)} checked={depthIsPreset && depth === depthInches} />
+            <span>{depth} in</span>
+          </label>
+        ))
+      }
+      <label class="segment">
+        <input type="radio" name="depthPreset" value="custom" checked={!depthIsPreset} />
+        <span>Custom</span>
+      </label>
+    </fieldset>
+    <div class="field">
+      <label for="gravel-ton-depth">Depth (inches)</label>
+      <input
+        id="gravel-ton-depth"
+        name="depth"
+        type="text"
+        inputmode="decimal"
+        value={depthInches}
+        aria-describedby="gravel-ton-depth-help"
+      />
+      <p class="field-help" id="gravel-ton-depth-help">
+        Decorative cover is often 2 to 3 inches. A driveway surface is often 2 to 4 inches of clean stone over a thicker base.
+      </p>
+    </div>
+
+    <div class="fields fields--split">
+      <div class="field">
+        <label for="gravel-ton-preset">Gravel type</label>
+        <select id="gravel-ton-preset" name="preset">
+          {
+            presets.map((item) => (
+              <option value={item.id} selected={item.id === preset.id}>
+                {item.name}
+              </option>
+            ))
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="gravel-ton-density">Density (lb/cu ft)</label>
+        <input
+          id="gravel-ton-density"
+          name="density"
+          type="text"
+          inputmode="decimal"
+          value={preset.poundsPerCubicFoot}
+          aria-describedby="gravel-ton-density-help"
+        />
+      </div>
+    </div>
+    <p class="field-help" id="gravel-ton-density-help" data-preset-guidance>{preset.guidance}</p>
+    <p class="field-help" data-density-custom hidden>
+      This density was edited and no longer matches the preset.
+    </p>
+  </div>
+
+  <div class="calculator__extras">
+    <button class="button" type="submit">Update results</button>
+    <p class="field-help">Results update as you type. The tonnage starts as a worked example.</p>
+    <noscript>
+      <p class="field-help">
+        JavaScript is off, so the result stays on the example already filled in. The working under the
+        numbers is that example.
+      </p>
+    </noscript>
+  </div>
+
+  <div class="results">
+    <h2>Results</h2>
+    <p class="results__lead" id="calc-error" data-out="summary" aria-live="polite" aria-atomic="true">
+      {summarizeGravelCover(order)}
+    </p>
+    <dl class="stat-grid">
+      <div>
+        <dt>Square feet</dt>
+        <dd data-out="sqft">{formatNumber(order.areaSqFt, 1)}</dd>
+      </div>
+      <div>
+        <dt>Square meters</dt>
+        <dd data-out="sqm">{formatNumber(order.areaSqM, 2)}</dd>
+      </div>
+      <div>
+        <dt>Cubic yards</dt>
+        <dd data-out="yards">{formatNumber(order.cubicYards, 2)}</dd>
+      </div>
+      <div>
+        <dt>Cubic feet</dt>
+        <dd data-out="feet">{formatNumber(order.cubicFeet, 2)}</dd>
+      </div>
+      <div>
+        <dt>Path length (ft)</dt>
+        <dd data-out="length">{formatNumber(order.pathLengthFeet, 1)}</dd>
+      </div>
+      <div>
+        <dt>Pounds</dt>
+        <dd data-out="pounds">{formatNumber(order.pounds, 0)}</dd>
+      </div>
+    </dl>
+    <p class="note" data-out="path-note">
+      At {formatNumber(order.pathWidthFeet, 2)} feet wide, this covers about {formatNumber(order.pathLengthFeet, 1)} feet of path or driveway.
+    </p>
+    <h3>Working</h3>
+    <ol data-out="steps">
+      {order.steps.map((step) => <li>{step}</li>)}
+    </ol>
+    <p class="results__source">
+      Need yards from a measured area? Use the <a href="/gravel-calculator/">gravel calculator</a>. <a href="/methodology/">Formulas and assumptions</a>
+    </p>
+  </div>
+</form>
+
+<script>
+  import { bindGravelTonCalculators } from "../scripts/gravel-ton-calculator";
+  bindGravelTonCalculators();
+</script>

@@ -1,0 +1,187 @@
+---
+import {
+  formatNumber,
+  mulchWeightDensity,
+  mulchWeightFromFields,
+  mulchWeightPresetById,
+  summarizeMulchWeight,
+  unwrap,
+  type MulchMoisture,
+  type MulchWeightPreset,
+} from "../lib/calc";
+
+interface Props {
+  yards: number;
+  bags: number;
+  bagCubicFeet: number;
+  presets: readonly MulchWeightPreset[];
+  defaultPresetId: string;
+  moisture: MulchMoisture;
+}
+
+const { yards, bags, bagCubicFeet, presets, defaultPresetId, moisture } = Astro.props;
+const preset = mulchWeightPresetById(defaultPresetId);
+const density = mulchWeightDensity(preset, moisture);
+const order = unwrap(
+  mulchWeightFromFields({
+    mode: "yards",
+    yards: String(yards),
+    bags: String(bags),
+    bagSize: String(bagCubicFeet),
+    density: String(density),
+  }),
+);
+const bagChoices = [2, 3] as const;
+const moistureChoices: { id: MulchMoisture; label: string }[] = [
+  { id: "dry", label: "Dry" },
+  { id: "damp", label: "Damp / average" },
+  { id: "wet", label: "Wet / soaked" },
+];
+const config = JSON.stringify({
+  presets: presets.map((item) => ({
+    id: item.id,
+    name: item.name,
+    poundsPerCubicFoot: item.poundsPerCubicFoot,
+    guidance: item.guidance,
+  })),
+});
+---
+
+<form class="calculator" data-calculator="mulch-weight" data-config={config} novalidate autocomplete="off">
+  <div class="calculator__inputs">
+    <fieldset class="segmented segmented--choices">
+      <legend class="visually-hidden">Quantity</legend>
+      <label class="segment">
+        <input type="radio" name="mode" value="yards" checked />
+        <span>Cubic yards</span>
+      </label>
+      <label class="segment">
+        <input type="radio" name="mode" value="bags" />
+        <span>Bags</span>
+      </label>
+    </fieldset>
+    <p class="field-help">
+      A cubic yard is 27 cubic feet. Weight = cubic feet × pounds per cubic foot.
+    </p>
+
+    <div data-panel="yards">
+      <div class="field">
+        <label for="mulch-weight-yards">Cubic yards</label>
+        <input id="mulch-weight-yards" name="yards" type="text" inputmode="decimal" value={yards} />
+      </div>
+    </div>
+    <div data-panel="bags" hidden>
+      <fieldset class="segmented segmented--choices">
+        <legend class="visually-hidden">Bag size</legend>
+        {
+          bagChoices.map((size) => (
+            <label class="segment">
+              <input type="radio" name="bagSize" value={String(size)} checked={size === bagCubicFeet} />
+              <span>{size} cu ft</span>
+            </label>
+          ))
+        }
+      </fieldset>
+      <div class="field">
+        <label for="mulch-weight-bags">Number of bags</label>
+        <input id="mulch-weight-bags" name="bags" type="text" inputmode="decimal" value={bags} />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="mulch-weight-preset">Mulch type</label>
+      <select id="mulch-weight-preset" name="preset">
+        {
+          presets.map((item) => (
+            <option value={item.id} selected={item.id === preset.id}>
+              {item.name}
+            </option>
+          ))
+        }
+      </select>
+    </div>
+    <fieldset class="segmented segmented--choices">
+      <legend class="visually-hidden">Moisture</legend>
+      {
+        moistureChoices.map((item) => (
+          <label class="segment">
+            <input type="radio" name="moisture" value={item.id} checked={item.id === moisture} />
+            <span>{item.label}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <div class="field">
+      <label for="mulch-weight-density">Density (lb/cu ft)</label>
+      <input
+        id="mulch-weight-density"
+        name="density"
+        type="text"
+        inputmode="decimal"
+        value={density}
+        aria-describedby="mulch-weight-density-help"
+      />
+    </div>
+    <p class="field-help" id="mulch-weight-density-help" data-preset-guidance>{preset.guidance}</p>
+    <p class="field-help" data-density-custom hidden>
+      This density was edited and no longer matches the preset.
+    </p>
+  </div>
+
+  <div class="calculator__extras">
+    <button class="button" type="submit">Update results</button>
+    <p class="field-help">Results update as you type. The yard count starts as a worked example.</p>
+    <noscript>
+      <p class="field-help">
+        JavaScript is off, so the result stays on the one-yard example already filled in. The working
+        under the numbers is that example.
+      </p>
+    </noscript>
+  </div>
+
+  <div class="results">
+    <h2>Results</h2>
+    <p class="results__lead" id="calc-error" data-out="summary" aria-live="polite" aria-atomic="true">
+      {summarizeMulchWeight(order)}
+    </p>
+    <dl class="stat-grid">
+      <div>
+        <dt>Pounds</dt>
+        <dd data-out="pounds">{formatNumber(order.pounds, 0)}</dd>
+      </div>
+      <div>
+        <dt>Short tons</dt>
+        <dd data-out="tons">{formatNumber(order.shortTons, 2)}</dd>
+      </div>
+      <div>
+        <dt>Kilograms</dt>
+        <dd data-out="kg">{formatNumber(order.kilograms, 0)}</dd>
+      </div>
+      <div>
+        <dt>Cubic yards</dt>
+        <dd data-out="yards">{formatNumber(order.cubicYards, 2)}</dd>
+      </div>
+      <div>
+        <dt>Cubic feet</dt>
+        <dd data-out="feet">{formatNumber(order.cubicFeet, 2)}</dd>
+      </div>
+      <div>
+        <dt>Pickup trips</dt>
+        <dd data-out="trips">{formatNumber(order.trips, 0)}</dd>
+      </div>
+    </dl>
+    <p class="note" data-out="haul">{order.haulNote}</p>
+    <h3>Working</h3>
+    <ol data-out="steps">
+      {order.steps.map((step) => <li>{step}</li>)}
+    </ol>
+    <p class="results__source">
+      Need yards from a bed? Use the <a href="/mulch-calculator/">mulch calculator</a>. Bags to yards: <a href="/mulch-bags-to-cubic-yards/">mulch bags converter</a>. <a href="/methodology/">Formulas and assumptions</a>
+    </p>
+  </div>
+</form>
+
+<script>
+  import { bindMulchWeightCalculators } from "../scripts/mulch-weight-calculator";
+  bindMulchWeightCalculators();
+</script>

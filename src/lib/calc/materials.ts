@@ -142,6 +142,108 @@ export const soilPresets: readonly DensityPreset[] = [
   },
 ];
 
+/** Planning densities for the ton-coverage page. Crushed stone, pea gravel, and river rock match the gravel calculator. */
+export const gravelCoverPresets: readonly DensityPreset[] = [
+  {
+    id: "crushed-stone",
+    name: "Crushed stone / #57",
+    poundsPerCubicFoot: 105,
+    guidance:
+      "Angular #57 stone. The Engineering Toolbox lists dry gravel at 105 pounds per cubic foot. Wet gravel is heavier, about 125.",
+    publishedRange: "105 lb/cu ft dry; about 125 wet",
+    basis:
+      "Same dry-gravel figure as the gravel calculator crushed-stone preset.",
+  },
+  {
+    id: "pea-gravel",
+    name: "Pea gravel",
+    poundsPerCubicFoot: 100,
+    guidance:
+      "Washed, rounded stone about 3/8 inch. Loose pea gravel is commonly quoted around 93 to 104 pounds per cubic foot. 100 is the planning midpoint.",
+    publishedRange: "93–104 lb/cu ft",
+    basis: "Same planning midpoint as the gravel calculator pea-gravel preset.",
+  },
+  {
+    id: "river-rock",
+    name: "River rock",
+    poundsPerCubicFoot: 100,
+    guidance:
+      "Smooth stone, often 1 to 3 inches. Larger rock has more open space between pieces, so a supplier figure is worth using when the rock is cobble-sized.",
+    publishedRange: "about 93–104 lb/cu ft",
+    basis: "Same planning band as pea gravel on the gravel calculator.",
+  },
+  {
+    id: "limestone-driveway",
+    name: "Limestone / driveway gravel",
+    poundsPerCubicFoot: 110,
+    guidance:
+      "Dense-graded driveway stone with fines, planned at the crusher-run figure of 110 pounds per cubic foot. Clean #57 limestone is closer to 105.",
+    publishedRange: "about 100–125 lb/cu ft",
+    basis:
+      "Planning midpoint already used for crusher run. Driveway base with fines packs denser than clean #57.",
+  },
+];
+
+export type MulchMoisture = "dry" | "damp" | "wet";
+
+export interface MulchWeightPreset {
+  id: string;
+  name: string;
+  /** Planning pounds per cubic foot for dry, damp or average, and wet or soaked mulch. */
+  poundsPerCubicFoot: Record<MulchMoisture, number>;
+  guidance: string;
+}
+
+/**
+ * Planning weights for the yard-weight page. Damp hardwood and damp nuggets
+ * match the mulch calculator presets. Other figures are midpoints of ranges
+ * suppliers commonly quote, not lab tests.
+ */
+export const mulchWeightPresets: readonly MulchWeightPreset[] = [
+  {
+    id: "hardwood-bark",
+    name: "Hardwood bark",
+    poundsPerCubicFoot: { dry: 15, damp: 22, wet: 30 },
+    guidance:
+      "Shredded hardwood is the usual bulk mulch. The damp figure of 22 pounds per cubic foot is the mulch calculator preset, about 594 pounds per yard.",
+  },
+  {
+    id: "shredded-cedar",
+    name: "Shredded cedar",
+    poundsPerCubicFoot: { dry: 16, damp: 20, wet: 28 },
+    guidance:
+      "Cedar is often a little lighter than hardwood when dry. Moisture still moves the load, so a wet pile is much heavier than a dry one.",
+  },
+  {
+    id: "cypress",
+    name: "Cypress",
+    poundsPerCubicFoot: { dry: 14, damp: 18, wet: 26 },
+    guidance:
+      "Cypress mulch is commonly lighter than shredded hardwood. Treat these figures as planning midpoints and use a supplier weight when you have one.",
+  },
+  {
+    id: "pine-bark-nuggets",
+    name: "Pine bark nuggets",
+    poundsPerCubicFoot: { dry: 12, damp: 15, wet: 22 },
+    guidance:
+      "Chunk bark is lighter than shredded hardwood. The damp figure of 15 pounds per cubic foot matches the mulch calculator bark-nugget preset.",
+  },
+  {
+    id: "pine-straw",
+    name: "Pine straw",
+    poundsPerCubicFoot: { dry: 8, damp: 12, wet: 30 },
+    guidance:
+      "Dry pine straw is light and bulky. It soaks up a lot of water, so a wet yard can weigh several times a dry yard. Pine straw is often sold by the bale rather than the yard.",
+  },
+  {
+    id: "rubber-mulch",
+    name: "Rubber mulch",
+    poundsPerCubicFoot: { dry: 40, damp: 42, wet: 43 },
+    guidance:
+      "Ground rubber is heavier than wood mulch and barely changes weight when it rains, because it does not hold water the way bark does.",
+  },
+];
+
 export const gravelBags: readonly BagSpec[] = [
   { id: "half-cu-ft", label: "0.5 cu ft bags", cubicFeet: 0.5 },
   { id: "fifty-lb", label: "50 lb bags", pounds: 50 },
@@ -162,4 +264,14 @@ export function presetById(presets: readonly DensityPreset[], id: string): Densi
   const preset = presets.find((item) => item.id === id);
   if (!preset) throw new Error(`Unknown material preset: ${id}`);
   return preset;
+}
+
+export function mulchWeightPresetById(id: string): MulchWeightPreset {
+  const preset = mulchWeightPresets.find((item) => item.id === id);
+  if (!preset) throw new Error(`Unknown mulch weight preset: ${id}`);
+  return preset;
+}
+
+export function mulchWeightDensity(preset: MulchWeightPreset, moisture: MulchMoisture): number {
+  return preset.poundsPerCubicFoot[moisture];
 }
