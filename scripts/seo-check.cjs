@@ -15,6 +15,8 @@ const pages = [
   { file: "sod-calculator/index.html", path: "/sod-calculator/", h1: "Sod Calculator", title: "Sod Calculator: Square Feet, Pallets, and Rolls", calculator: true },
   { file: "how-much-does-a-pallet-of-sod-cover/index.html", path: "/how-much-does-a-pallet-of-sod-cover/", h1: "How Much Does a Pallet of Sod Cover?", title: "How Much Does a Pallet of Sod Cover?", calculator: true },
   { file: "mulch-bags-to-cubic-yards/index.html", path: "/mulch-bags-to-cubic-yards/", h1: "Mulch Bags to Cubic Yards", title: "Mulch Bags to Cubic Yards", calculator: true },
+  { file: "how-much-does-a-ton-of-gravel-cover/index.html", path: "/how-much-does-a-ton-of-gravel-cover/", h1: "How Much Does a Ton of Gravel Cover?", title: "How Much Does a Ton of Gravel Cover?", calculator: true },
+  { file: "how-much-does-a-yard-of-mulch-weigh/index.html", path: "/how-much-does-a-yard-of-mulch-weigh/", h1: "How Much Does a Yard of Mulch Weigh?", title: "How Much Does a Yard of Mulch Weigh?", calculator: true },
   { file: "about/index.html", path: "/about/", h1: "About", title: "About This US Landscaping Calculator", calculator: false },
   { file: "contact/index.html", path: "/contact/", h1: "Contact", title: "Contact Abdul Rauf | Landscaping Calculators", calculator: false },
   { file: "methodology/index.html", path: "/methodology/", h1: "Methodology", title: "Formulas and Densities | Landscaping Calculators", calculator: false },

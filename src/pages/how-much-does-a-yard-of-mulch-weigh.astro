@@ -1,0 +1,191 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import Limitations from "../components/Limitations.astro";
+import MulchWeightCalculator from "../components/MulchWeightCalculator.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { mulchWeightExample } from "../config/examples";
+import {
+  CUBIC_FEET_PER_CUBIC_YARD,
+  formatNumber,
+  HALF_TON_PICKUP_PAYLOAD_POUNDS,
+  KILOGRAMS_PER_POUND,
+  mulchWeightDensity,
+  mulchWeightFromFields,
+  mulchWeightPresetById,
+  mulchWeightPresets,
+  POUNDS_PER_SHORT_TON,
+  poundsPerCubicYard,
+  unwrap,
+} from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "How Much Does a Yard of Mulch Weigh?";
+const description =
+  "Estimate the weight of a cubic yard or a stack of mulch bags in pounds, short tons, and kilograms, with a pickup payload check.";
+const hardwood = mulchWeightPresetById(mulchWeightExample.presetId);
+const dampHardwood = mulchWeightDensity(hardwood, "damp");
+const dryHardwood = mulchWeightDensity(hardwood, "dry");
+const wetHardwood = mulchWeightDensity(hardwood, "wet");
+const dampYard = poundsPerCubicYard(dampHardwood);
+const dryYard = poundsPerCubicYard(dryHardwood);
+const wetYard = poundsPerCubicYard(wetHardwood);
+const answer = `A cubic yard is 27 cubic feet, so pounds per yard equal pounds per cubic foot times 27. Damp hardwood bark is planned at 22 pounds per cubic foot, which is ${formatNumber(dampYard, 0)} pounds, or ${formatNumber(dampYard / POUNDS_PER_SHORT_TON, 2)} short tons. Dry mulch is lighter. Wet mulch is heavier. Check the total against a truck payload.`;
+const howToName = "How do I use this mulch weight calculator?";
+const howToSteps = [
+  "Enter cubic yards, or switch to bags and choose 2 or 3 cubic feet.",
+  "Choose the mulch type and whether the load is dry, damp or average, or wet.",
+  "Read pounds, short tons, and kilograms, then check the pickup trip count against a 1,500 pound payload.",
+];
+const pathname = "/how-much-does-a-yard-of-mulch-weigh/";
+const crumb = "Yard of Mulch";
+const example = unwrap(
+  mulchWeightFromFields({
+    mode: "yards",
+    yards: String(mulchWeightExample.yards),
+    bags: String(mulchWeightExample.bags),
+    bagSize: String(mulchWeightExample.bagCubicFeet),
+    density: String(dampHardwood),
+  }),
+);
+const weightRows = mulchWeightPresets.map((preset) => ({
+  name: preset.name,
+  dry: poundsPerCubicYard(preset.poundsPerCubicFoot.dry),
+  damp: poundsPerCubicYard(preset.poundsPerCubicFoot.damp),
+  wet: poundsPerCubicYard(preset.poundsPerCubicFoot.wet),
+  dryBag: preset.poundsPerCubicFoot.dry * 2,
+  dampBag: preset.poundsPerCubicFoot.damp * 2,
+  wetBag: preset.poundsPerCubicFoot.wet * 2,
+}));
+const rubber = mulchWeightPresetById("rubber-mulch");
+const pineStraw = mulchWeightPresetById("pine-straw");
+const faqs: Faq[] = [
+  {
+    question: "How much does a yard of mulch weigh?",
+    answer: `It depends on the type and how wet it is. Damp hardwood bark at 22 pounds per cubic foot is ${formatNumber(dampYard, 0)} pounds per yard. Dry hardwood at 15 pounds per cubic foot is ${formatNumber(dryYard, 0)} pounds, and wet hardwood at 30 pounds per cubic foot is ${formatNumber(wetYard, 0)} pounds. Pounds per yard = pounds per cubic foot × 27.`,
+  },
+  {
+    question: "How heavy is a cubic yard of mulch in tons?",
+    answer: `Short tons = pounds ÷ 2,000. A damp hardwood yard of ${formatNumber(dampYard, 0)} pounds is ${formatNumber(dampYard / POUNDS_PER_SHORT_TON, 2)} short tons. A wet hardwood yard of ${formatNumber(wetYard, 0)} pounds is ${formatNumber(wetYard / POUNDS_PER_SHORT_TON, 2)} short tons. Kilograms = pounds × ${KILOGRAMS_PER_POUND}.`,
+  },
+  {
+    question: "How much does a 2 cubic foot bag of mulch weigh?",
+    answer: `Bag pounds = 2 × pounds per cubic foot. A damp hardwood bag at 22 pounds per cubic foot is ${formatNumber(dampHardwood * 2, 0)} pounds. A dry bag is ${formatNumber(dryHardwood * 2, 0)} pounds, and a wet bag is ${formatNumber(wetHardwood * 2, 0)} pounds. Switch the calculator to bags to weigh a whole stack.`,
+  },
+  {
+    question: "Can I haul a yard of mulch in a pickup?",
+    answer: `A typical half-ton pickup payload is about ${formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pounds, before passengers and tools. One damp hardwood yard at ${formatNumber(dampYard, 0)} pounds fits that check, and so does one wet hardwood yard at ${formatNumber(wetYard, 0)} pounds. Two wet hardwood yards are ${formatNumber(wetYard * 2, 0)} pounds, which needs more than one trip or a delivery. Read the payload sticker in the truck.`,
+  },
+  {
+    question: "Why is wet mulch so much heavier?",
+    answer: `Wood and bark hold water. The same yard can move from the dry figure to the wet figure after rain or after sitting on a damp pile. Rubber mulch barely changes, because it does not soak up water. Pine straw is light when dry and much heavier when soaked. Plan the haul on the wet figure if the pile has been rained on.`,
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>How Much Does a Yard of Mulch Weigh?</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <MulchWeightCalculator
+      yards={mulchWeightExample.yards}
+      bags={mulchWeightExample.bags}
+      bagCubicFeet={mulchWeightExample.bagCubicFeet}
+      presets={mulchWeightPresets}
+      defaultPresetId={mulchWeightExample.presetId}
+      moisture={mulchWeightExample.moisture}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How heavy is one cubic yard of mulch?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="mulch-weight-rectangle" />
+
+    <h2 id="weight-chart">How much does a yard weigh dry, damp, or wet?</h2>
+    <p>
+      The chart uses planning densities, not a scale ticket. Pounds per yard = pounds per cubic
+      foot × {CUBIC_FEET_PER_CUBIC_YARD}. A 2 cubic foot bag is 2/27 of that yard. Damp hardwood
+      and damp nuggets match the figures already used on the mulch calculator.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Pounds per cubic yard and per 2 cubic foot bag. Bag pounds = 2 × lb/cu ft. Short tons = pounds ÷ 2,000.
+        </caption>
+        <thead>
+          <tr>
+            <th>Mulch type</th>
+            <th class="num">Dry yard</th>
+            <th class="num">Damp yard</th>
+            <th class="num">Wet yard</th>
+            <th class="num">Dry 2 cu ft bag</th>
+            <th class="num">Wet 2 cu ft bag</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            weightRows.map((row) => (
+              <tr>
+                <td>{row.name}</td>
+                <td class="num">{formatNumber(row.dry, 0)} lb</td>
+                <td class="num">{formatNumber(row.damp, 0)} lb</td>
+                <td class="num">{formatNumber(row.wet, 0)} lb</td>
+                <td class="num">{formatNumber(row.dryBag, 0)} lb</td>
+                <td class="num">{formatNumber(row.wetBag, 0)} lb</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Rubber mulch stays near {formatNumber(poundsPerCubicYard(rubber.poundsPerCubicFoot.damp), 0)} pounds per yard whether it is dry or wet. Pine straw moves from about {formatNumber(poundsPerCubicYard(pineStraw.poundsPerCubicFoot.dry), 0)} pounds dry to about {formatNumber(poundsPerCubicYard(pineStraw.poundsPerCubicFoot.wet), 0)} pounds soaked. Use a supplier weight when the load is very wet. To turn a bed measurement into yards, use the <a href="/mulch-calculator/">mulch calculator</a>. To convert bags, use the <a href="/mulch-bags-to-cubic-yards/">mulch bags to cubic yards converter</a>.
+    </p>
+
+    <h2 id="hauling">How much mulch can a pickup or trailer haul?</h2>
+    <p>
+      Check the payload sticker, not the size of the bed. A typical half-ton pickup is planned here at about {formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pounds of payload. Passengers, tools, and a bed liner come out of that number. One damp hardwood yard at {formatNumber(dampYard, 0)} pounds is under that check. Two wet hardwood yards at {formatNumber(wetYard * 2, 0)} pounds are not.
+    </p>
+    <ul>
+      <li>Half-ton pickup: about 1,500 pounds is a planning payload. Many trucks are lower once people and gear are in the cab.</li>
+      <li>Two damp hardwood yards are {formatNumber(dampYard * 2, 0)} pounds, still under 1,500. Two wet hardwood yards are {formatNumber(wetYard * 2, 0)} pounds, so plan on two trips or a delivery.</li>
+      <li>A utility trailer has its own GVWR. The trailer rating, the hitch, and the truck payload all have to cover the load.</li>
+      <li>Wet mulch is the usual reason a load that looked fine in the pile overloads the truck.</li>
+    </ul>
+    <p>
+      Bulk mulch is sold by the cubic yard. The weight is a hauling check. The <a href="/mulch-calculator/#mulch-weight">mulch calculator weight section</a> shows the same hardwood band of about 400 to 800 pounds per yard.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {mulchWeightExample.yards} cubic yard of damp hardwood bark at {dampHardwood} pounds per cubic foot is {formatNumber(example.cubicFeet, 0)} cubic feet. Times {dampHardwood}, that is {formatNumber(example.pounds, 0)} pounds, or {formatNumber(example.shortTons, 2)} short tons and {formatNumber(example.kilograms, 0)} kilograms. That load is under the {formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pound pickup check, so the trip count is {example.trips}. Switch to bags to weigh {mulchWeightExample.bags} bags of {mulchWeightExample.bagCubicFeet} cubic feet.
+    </p>
+
+    <AdSlot slotId="mulch-weight-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>

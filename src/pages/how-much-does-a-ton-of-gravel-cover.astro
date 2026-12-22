@@ -1,0 +1,245 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import GravelTonCalculator from "../components/GravelTonCalculator.astro";
+import Limitations from "../components/Limitations.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { gravelTonExample } from "../config/examples";
+import {
+  CUBIC_FEET_PER_CUBIC_YARD,
+  cubicYardsFromShortTons,
+  formatNumber,
+  gravelCoverFromFields,
+  gravelCoverPresets,
+  METERS_PER_FOOT,
+  POUNDS_PER_SHORT_TON,
+  presetById,
+  squareFeetFromShortTons,
+  unwrap,
+} from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "How Much Does a Ton of Gravel Cover?";
+const description =
+  "See how many square feet and square meters a ton of gravel covers at 1 to 4 inches, plus cubic yards and cubic feet by stone type.";
+const crushed = presetById(gravelCoverPresets, gravelTonExample.presetId);
+const oneTonSqFt = squareFeetFromShortTons(1, crushed.poundsPerCubicFoot, 3);
+const oneTonSqM = oneTonSqFt * METERS_PER_FOOT ** 2;
+const oneTonYards = cubicYardsFromShortTons(1, crushed.poundsPerCubicFoot);
+const answer = `One short ton of dry crushed stone, at 105 pounds per cubic foot, is about ${formatNumber(oneTonYards, 2)} cubic yards. Spread 3 inches deep, that covers about ${formatNumber(oneTonSqFt, 2)} square feet, or ${formatNumber(oneTonSqM, 2)} square meters. Coverage shrinks as depth or density rises. Cubic yards equal tons times 2,000, divided by density times 27.`;
+const howToName = "How do I use this ton coverage calculator?";
+const howToSteps = [
+  "Enter the short tons of gravel. The form starts at 1 ton, which is 2,000 pounds.",
+  "Choose a depth of 1, 2, 3, or 4 inches, or type a custom depth.",
+  "Choose the gravel type, or type the density from the supplier ticket. Read square feet, square meters, yards, and a path length.",
+];
+const pathname = "/how-much-does-a-ton-of-gravel-cover/";
+const crumb = "Ton of Gravel";
+const example = unwrap(
+  gravelCoverFromFields({
+    tons: String(gravelTonExample.tons),
+    depth: String(gravelTonExample.depthInches),
+    density: String(crushed.poundsPerCubicFoot),
+    pathWidth: String(gravelTonExample.pathWidthFeet),
+  }),
+);
+const tonAmounts = [1, 2, 3, 5, 6, 10, 15, 20];
+const depths = [1, 2, 3, 4];
+const coverageRows = tonAmounts.map((tons) => ({
+  tons,
+  cells: depths.map((depth) => {
+    const sqFt = squareFeetFromShortTons(tons, crushed.poundsPerCubicFoot, depth);
+    return { sqFt, sqM: sqFt * METERS_PER_FOOT ** 2 };
+  }),
+}));
+const conversionRows = gravelCoverPresets.map((preset) => {
+  const yards = cubicYardsFromShortTons(1, preset.poundsPerCubicFoot);
+  return {
+    name: preset.name,
+    density: preset.poundsPerCubicFoot,
+    yards,
+    cubicFeet: POUNDS_PER_SHORT_TON / preset.poundsPerCubicFoot,
+  };
+});
+const fiveTons = {
+  yards: cubicYardsFromShortTons(5, crushed.poundsPerCubicFoot),
+  at2: squareFeetFromShortTons(5, crushed.poundsPerCubicFoot, 2),
+  at3: squareFeetFromShortTons(5, crushed.poundsPerCubicFoot, 3),
+};
+const sixTons = {
+  yards: cubicYardsFromShortTons(6, crushed.poundsPerCubicFoot),
+  at3: squareFeetFromShortTons(6, crushed.poundsPerCubicFoot, 3),
+};
+const twentyTons = {
+  yards: cubicYardsFromShortTons(20, crushed.poundsPerCubicFoot),
+  at3: squareFeetFromShortTons(20, crushed.poundsPerCubicFoot, 3),
+};
+const peaAt3 = squareFeetFromShortTons(1, 100, 3);
+const wetAt3 = squareFeetFromShortTons(1, 125, 3);
+const faqs: Faq[] = [
+  {
+    question: "How much area does a ton of gravel cover?",
+    answer: `At the dry crushed-stone figure of 105 pounds per cubic foot, one short ton is about ${formatNumber(oneTonYards, 2)} cubic yards. That covers ${formatNumber(squareFeetFromShortTons(1, 105, 2), 2)} square feet at 2 inches, ${formatNumber(oneTonSqFt, 2)} square feet at 3 inches, and ${formatNumber(squareFeetFromShortTons(1, 105, 4), 2)} square feet at 4 inches. At 100 pounds per cubic foot, one ton covers ${formatNumber(peaAt3, 0)} square feet at 3 inches.`,
+  },
+  {
+    question: "How many square meters does a ton of gravel cover?",
+    answer: `Convert the square-foot coverage with the international foot. One square foot is ${formatNumber(METERS_PER_FOOT ** 2, 4)} square meters. At 3 inches, one ton of crushed stone covers about ${formatNumber(oneTonSqM, 2)} square meters. The calculator shows both units for the tons, depth, and density you enter.`,
+  },
+  {
+    question: "How many yards are in a ton of gravel?",
+    answer: `Cubic yards = short tons × 2,000 ÷ (pounds per cubic foot × 27). At 105 pounds per cubic foot, one ton is about ${formatNumber(oneTonYards, 2)} cubic yards. At 100 pounds per cubic foot, one ton is about ${formatNumber(cubicYardsFromShortTons(1, 100), 2)} cubic yards. A denser stone makes fewer yards per ton.`,
+  },
+  {
+    question: "How many cubic feet are in a ton of gravel?",
+    answer: `Cubic feet = 2,000 ÷ pounds per cubic foot. At 105 pounds per cubic foot, one ton is about ${formatNumber(POUNDS_PER_SHORT_TON / 105, 2)} cubic feet. At 100 pounds per cubic foot, one ton is 20 cubic feet. A cubic yard is ${CUBIC_FEET_PER_CUBIC_YARD} cubic feet.`,
+  },
+  {
+    question: "How much will 5 tons of gravel cover?",
+    answer: `At 105 pounds per cubic foot, 5 short tons are about ${formatNumber(fiveTons.yards, 2)} cubic yards. At 2 inches that covers ${formatNumber(fiveTons.at2, 2)} square feet, and at 3 inches ${formatNumber(fiveTons.at3, 2)} square feet. The chart on this page lists 5 tons at 1, 2, 3, and 4 inches.`,
+  },
+  {
+    question: "How much is 6 tons or 20 tons of gravel?",
+    answer: `At 105 pounds per cubic foot, 6 tons are about ${formatNumber(sixTons.yards, 2)} cubic yards and cover ${formatNumber(sixTons.at3, 2)} square feet at 3 inches. Twenty tons are about ${formatNumber(twentyTons.yards, 2)} cubic yards and cover ${formatNumber(twentyTons.at3, 2)} square feet at 3 inches. Those figures are coverage, not a price. Ask the quarry for the current ton price.`,
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>How Much Does a Ton of Gravel Cover?</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <GravelTonCalculator
+      tons={gravelTonExample.tons}
+      depthInches={gravelTonExample.depthInches}
+      pathWidthFeet={gravelTonExample.pathWidthFeet}
+      presets={gravelCoverPresets}
+      defaultPresetId={gravelTonExample.presetId}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How much ground does one ton of gravel cover?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="gravel-ton-rectangle" />
+
+    <h2 id="coverage">How many square feet do 1 to 20 tons cover?</h2>
+    <p>
+      The chart uses dry crushed stone at 105 pounds per cubic foot, before any waste or compaction
+      allowance. Square feet = tons × 2,000 ÷ density × (324 ÷ depth in inches) ÷ 27. Square meters
+      use the international foot.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Coverage of dry crushed stone at 105 lb/cu ft. Each cell is square feet, then square meters.
+        </caption>
+        <thead>
+          <tr>
+            <th>Short tons</th>
+            {depths.map((depth) => <th class="num">{depth} in</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            coverageRows.map((row) => (
+              <tr>
+                <td>{row.tons}</td>
+                {row.cells.map((cell) => (
+                  <td class="num">
+                    {formatNumber(cell.sqFt, 1)} sq ft
+                    <br />
+                    {formatNumber(cell.sqM, 2)} sq m
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      At 3 inches, one ton of pea gravel at 100 pounds per cubic foot covers {formatNumber(peaAt3, 0)} square feet. Wet gravel at 125 pounds per cubic foot covers {formatNumber(wetAt3, 0)} square feet at that depth. Type the supplier density when the ticket prints one. To start from length and width instead of tons, use the <a href="/gravel-calculator/">gravel calculator</a>.
+    </p>
+
+    <h2 id="conversion">How many yards and cubic feet are in a ton?</h2>
+    <p>
+      A short ton is 2,000 pounds. Cubic feet = 2,000 ÷ pounds per cubic foot. Cubic yards = cubic
+      feet ÷ 27. One ton is not one cubic yard unless the material weighs about 74 pounds per cubic
+      foot, which is lighter than ordinary gravel.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          One short ton converted at each planning density. Cubic feet = 2,000 ÷ lb/cu ft. Cubic yards = cubic feet ÷ 27.
+        </caption>
+        <thead>
+          <tr>
+            <th>Gravel type</th>
+            <th class="num">lb/cu ft</th>
+            <th class="num">Cubic feet</th>
+            <th class="num">Cubic yards</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            conversionRows.map((row) => (
+              <tr>
+                <td>{row.name}</td>
+                <td class="num">{row.density}</td>
+                <td class="num">{formatNumber(row.cubicFeet, 2)}</td>
+                <td class="num">{formatNumber(row.yards, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="ordering">How should I order gravel from a tonnage?</h2>
+    <p>
+      Coverage in the chart is the loose layer before waste. Walking, raking, and compacting make
+      the finished layer thinner than the depth you spread. Add about 5 to 10 percent for a
+      decorative bed or walkway. A compacted driveway base often needs a larger allowance, because
+      the finished thickness is less than the loose thickness on the truck.
+    </p>
+    <ul>
+      <li>Walkways: 2 to 3 inches of surface stone. A path that sits in mud wants that surface on a compacted base.</li>
+      <li>Driveways: plan a compacted base of dense-graded stone, often several inches, plus a thinner layer of clean stone. Two inches of pea gravel will not carry a car.</li>
+      <li>Decorative beds: 2 inches is about the thinnest layer that hides the ground. Pea gravel looks more even at 3 inches.</li>
+    </ul>
+    <p>
+      Five tons of crushed stone at 3 inches cover about {formatNumber(fiveTons.at3, 0)} square feet before allowance. Six tons cover about {formatNumber(sixTons.at3, 0)} square feet, and 20 tons cover about {formatNumber(twentyTons.at3, 0)} square feet. The <a href="/gravel-calculator/">gravel calculator</a> turns a measured area into yards, tons, and bags, and it can add that allowance for you.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {gravelTonExample.tons} short ton is {formatNumber(example.pounds, 0)} pounds. Divided by {crushed.poundsPerCubicFoot} pounds per cubic foot, that is {formatNumber(example.cubicFeet, 2)} cubic feet, or {formatNumber(example.cubicYards, 2)} cubic yards. At {gravelTonExample.depthInches} inches the coverage is {formatNumber(example.areaSqFt, 2)} square feet, or {formatNumber(example.areaSqM, 2)} square meters. At {gravelTonExample.pathWidthFeet} feet wide, that is about {formatNumber(example.pathLengthFeet, 1)} feet of driveway.
+    </p>
+
+    <AdSlot slotId="gravel-ton-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>

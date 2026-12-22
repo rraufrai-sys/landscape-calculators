@@ -55,4 +55,20 @@ export const tools: readonly Tool[] = [
     detail:
       "Convert bags to cubic yards and back, or count bags for a bed at a depth you choose.",
   },
+  {
+    href: "/how-much-does-a-ton-of-gravel-cover/",
+    name: "Ton of gravel coverage",
+    shortName: "Gravel ton",
+    summary: "Square feet and square meters from short tons, depth, and density.",
+    detail:
+      "Coverage for 1 to 20 tons at 1 to 4 inches, plus yards and cubic feet by gravel type.",
+  },
+  {
+    href: "/how-much-does-a-yard-of-mulch-weigh/",
+    name: "Yard of mulch weight",
+    shortName: "Mulch weight",
+    summary: "Pounds, short tons, and kilograms for yards or bags.",
+    detail:
+      "Dry, damp, and wet weights by mulch type, with a pickup payload check for hauling.",
+  },
 ] as const;

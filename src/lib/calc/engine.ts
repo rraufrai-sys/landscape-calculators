@@ -1124,3 +1124,280 @@ export function mulchBagsFromFields(fields: MulchBagFields): Result<MulchBagOrde
     allowance,
   });
 }
+
+/** Typical half-ton pickup payload used as a hauling check, in pounds. */
+export const HALF_TON_PICKUP_PAYLOAD_POUNDS = 1500;
+
+export interface GravelCoverInput {
+  shortTons: number;
+  depthInches: number;
+  poundsPerCubicFoot: number;
+  pathWidthFeet: number;
+}
+
+export interface GravelCoverOrder {
+  shortTons: number;
+  pounds: number;
+  depthInches: number;
+  poundsPerCubicFoot: number;
+  cubicFeet: number;
+  cubicYards: number;
+  areaSqFt: number;
+  areaSqM: number;
+  pathWidthFeet: number;
+  pathLengthFeet: number;
+  steps: string[];
+}
+
+export interface GravelCoverFields {
+  tons: string;
+  depth: string;
+  density: string;
+  pathWidth: string;
+}
+
+export function summarizeGravelCover(order: GravelCoverOrder): string {
+  const tons = formatNumber(order.shortTons, 2);
+  const tonWord = noun(Number(tons), "ton", "tons");
+  return `About ${formatNumber(order.areaSqFt, 1)} square feet (${formatNumber(order.areaSqM, 2)} square meters) from ${tons} ${tonWord} at ${formatNumber(order.depthInches, 2)} inches. That is ${formatNumber(order.cubicYards, 2)} cubic yards, or ${formatNumber(order.cubicFeet, 2)} cubic feet.`;
+}
+
+export function calculateGravelCover(input: GravelCoverInput): Result<GravelCoverOrder> {
+  const tonsError = requirePositive(input.shortTons, "tonnage", "tons");
+  if (tonsError) return tonsError;
+  const depthError = requirePositive(input.depthInches, "depth", "depth");
+  if (depthError) return depthError;
+  const densityError = requirePositive(input.poundsPerCubicFoot, "density", "density");
+  if (densityError) return densityError;
+  const widthError = requirePositive(input.pathWidthFeet, "path width", "pathWidth");
+  if (widthError) return widthError;
+
+  const pounds = input.shortTons * POUNDS_PER_SHORT_TON;
+  const cubicFeet = pounds / input.poundsPerCubicFoot;
+  const cubicYards = cubicFeet / CUBIC_FEET_PER_CUBIC_YARD;
+  const areaSqFt = squareFeetFromShortTons(input.shortTons, input.poundsPerCubicFoot, input.depthInches);
+  const areaSqM = areaSqFt * METERS_PER_FOOT ** 2;
+  const pathLengthFeet = areaSqFt / input.pathWidthFeet;
+
+  if (![pounds, cubicFeet, cubicYards, areaSqFt, areaSqM, pathLengthFeet].every(Number.isFinite)) {
+    return fail("That quantity is too large to calculate.", "tons");
+  }
+
+  const steps = [
+    `Weight = ${formatNumber(input.shortTons, 2)} short tons × 2,000 = ${formatNumber(pounds, 0)} lb.`,
+    `Cubic feet = ${formatNumber(pounds, 0)} lb ÷ ${formatNumber(input.poundsPerCubicFoot, 2)} lb/cu ft = ${formatNumber(cubicFeet, 2)} cu ft.`,
+    `Cubic yards = ${formatNumber(cubicFeet, 2)} ÷ 27 = ${formatNumber(cubicYards, 2)}.`,
+    `One cubic yard at ${formatNumber(input.depthInches, 2)} in covers ${formatNumber(sqFtPerCubicYard(input.depthInches), 2)} sq ft, because 324 ÷ depth = coverage.`,
+    `Square feet = ${formatNumber(cubicYards, 2)} × ${formatNumber(sqFtPerCubicYard(input.depthInches), 2)} = ${formatNumber(areaSqFt, 2)}.`,
+    `Square meters = ${formatNumber(areaSqFt, 2)} × ${formatNumber(METERS_PER_FOOT ** 2, 4)} = ${formatNumber(areaSqM, 2)}.`,
+    `At ${formatNumber(input.pathWidthFeet, 2)} ft wide, length = ${formatNumber(areaSqFt, 2)} ÷ ${formatNumber(input.pathWidthFeet, 2)} = ${formatNumber(pathLengthFeet, 1)} ft.`,
+  ];
+
+  return {
+    ok: true,
+    value: {
+      shortTons: input.shortTons,
+      pounds,
+      depthInches: input.depthInches,
+      poundsPerCubicFoot: input.poundsPerCubicFoot,
+      cubicFeet,
+      cubicYards,
+      areaSqFt,
+      areaSqM,
+      pathWidthFeet: input.pathWidthFeet,
+      pathLengthFeet,
+      steps,
+    },
+  };
+}
+
+export function gravelCoverFromFields(fields: GravelCoverFields): Result<GravelCoverOrder> {
+  const tons = parseDecimal(fields.tons);
+  if (tons === null) return fail("Enter tons of gravel.", "tons");
+  const depth = parseDecimal(fields.depth);
+  if (depth === null) return fail("Enter a depth.", "depth");
+  const density = parseDecimal(fields.density);
+  if (density === null) return fail("Enter a density.", "density");
+  const pathWidth = parseDecimal(fields.pathWidth);
+  if (pathWidth === null) return fail("Enter a path width.", "pathWidth");
+  return calculateGravelCover({
+    shortTons: tons,
+    depthInches: depth,
+    poundsPerCubicFoot: density,
+    pathWidthFeet: pathWidth,
+  });
+}
+
+export type MulchWeightMode = "yards" | "bags";
+
+export interface MulchWeightInput {
+  mode: MulchWeightMode;
+  cubicYards?: number;
+  bags?: number;
+  cubicFeetPerBag?: number;
+  poundsPerCubicFoot: number;
+  payloadPounds?: number;
+}
+
+export interface MulchWeightOrder {
+  mode: MulchWeightMode;
+  cubicYards: number;
+  cubicFeet: number;
+  bags: number | null;
+  cubicFeetPerBag: number | null;
+  poundsPerCubicFoot: number;
+  poundsPerYard: number;
+  pounds: number;
+  shortTons: number;
+  kilograms: number;
+  payloadPounds: number;
+  trips: number;
+  fitsOneTrip: boolean;
+  bagPounds: number | null;
+  haulNote: string;
+  steps: string[];
+}
+
+export interface MulchWeightFields {
+  mode: string;
+  yards: string;
+  bags: string;
+  bagSize: string;
+  density: string;
+}
+
+const MULCH_WEIGHT_MODES: readonly MulchWeightMode[] = ["yards", "bags"];
+
+function isMulchWeightMode(value: string): value is MulchWeightMode {
+  return MULCH_WEIGHT_MODES.includes(value as MulchWeightMode);
+}
+
+export function haulNoteForWeight(pounds: number, payloadPounds: number): string {
+  const trips = pounds <= 0 ? 0 : Math.ceil(pounds / payloadPounds - 1e-9);
+  const payload = formatNumber(payloadPounds, 0);
+  if (trips <= 1) {
+    return `This load is within a typical half-ton pickup payload of about ${payload} pounds, before passengers, tools, and the weight of a wet bed liner. Check the payload sticker in the truck.`;
+  }
+  const tripWord = noun(trips, "trip", "trips");
+  return `This load is over a typical half-ton pickup payload of about ${payload} pounds. Plan on ${formatNumber(trips, 0)} ${tripWord}, a heavier truck, a trailer rated for the weight, or delivery. Wet mulch is the load that usually forces the extra trip.`;
+}
+
+export function summarizeMulchWeight(order: MulchWeightOrder): string {
+  const pounds = formatNumber(order.pounds, 0);
+  const tons = formatNumber(order.shortTons, 2);
+  const kilograms = formatNumber(order.kilograms, 0);
+  if (order.mode === "bags" && order.bags !== null && order.cubicFeetPerBag !== null) {
+    const bagWord = noun(order.bags, "bag", "bags");
+    return `${pounds} pounds (${tons} short tons, ${kilograms} kg) from ${formatNumber(order.bags, 2)} ${bagWord} of ${formatNumber(order.cubicFeetPerBag, 2)} cubic feet.`;
+  }
+  const yardWord = noun(Number(formatNumber(order.cubicYards, 2)), "yard", "yards");
+  return `${pounds} pounds (${tons} short tons, ${kilograms} kg) for ${formatNumber(order.cubicYards, 2)} cubic ${yardWord} of mulch.`;
+}
+
+export function calculateMulchWeight(input: MulchWeightInput): Result<MulchWeightOrder> {
+  if (!isMulchWeightMode(input.mode)) return fail("Choose yards or bags.", "mode");
+  const densityError = requirePositive(input.poundsPerCubicFoot, "density", "density");
+  if (densityError) return densityError;
+  const payloadPounds = input.payloadPounds ?? HALF_TON_PICKUP_PAYLOAD_POUNDS;
+  const payloadError = requirePositive(payloadPounds, "payload", "payload");
+  if (payloadError) return payloadError;
+
+  let cubicYards = 0;
+  let bags: number | null = null;
+  let cubicFeetPerBag: number | null = null;
+  const steps: string[] = [];
+
+  if (input.mode === "yards") {
+    if (typeof input.cubicYards !== "number" || !Number.isFinite(input.cubicYards)) {
+      return fail("Enter cubic yards.", "yards");
+    }
+    if (input.cubicYards < 0) return fail("Enter cubic yards of zero or more.", "yards");
+    cubicYards = input.cubicYards;
+    steps.push(`Cubic feet = ${formatNumber(cubicYards, 2)} cu yd × 27 = ${formatNumber(cubicYards * CUBIC_FEET_PER_CUBIC_YARD, 2)} cu ft.`);
+  } else {
+    const bagError = requirePositive(input.cubicFeetPerBag ?? Number.NaN, "bag size", "bagSize");
+    if (bagError) return bagError;
+    if (typeof input.bags !== "number" || !Number.isFinite(input.bags)) {
+      return fail("Enter a number of bags.", "bags");
+    }
+    if (input.bags < 0) return fail("Enter a bag count of zero or more.", "bags");
+    bags = input.bags;
+    cubicFeetPerBag = input.cubicFeetPerBag as number;
+    const cubicFeetFromBags = bags * cubicFeetPerBag;
+    cubicYards = cubicFeetFromBags / CUBIC_FEET_PER_CUBIC_YARD;
+    steps.push(
+      `Bag volume = ${formatNumber(bags, 2)} × ${formatNumber(cubicFeetPerBag, 2)} cu ft = ${formatNumber(cubicFeetFromBags, 2)} cu ft.`,
+    );
+    steps.push(`Cubic yards = ${formatNumber(cubicFeetFromBags, 2)} ÷ 27 = ${formatNumber(cubicYards, 2)}.`);
+  }
+
+  const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+  const poundsPerYard = poundsPerCubicYard(input.poundsPerCubicFoot);
+  const pounds = cubicFeet * input.poundsPerCubicFoot;
+  const shortTons = pounds / POUNDS_PER_SHORT_TON;
+  const kilograms = pounds * KILOGRAMS_PER_POUND;
+  const bagPounds = cubicFeetPerBag === null ? null : cubicFeetPerBag * input.poundsPerCubicFoot;
+  const trips = pounds <= 0 ? 0 : Math.ceil(pounds / payloadPounds - 1e-9);
+
+  if (![cubicFeet, cubicYards, pounds, shortTons, kilograms].every(Number.isFinite)) {
+    return fail("That quantity is too large to calculate.", input.mode === "bags" ? "bags" : "yards");
+  }
+
+  steps.push(
+    `Pounds per yard = ${formatNumber(input.poundsPerCubicFoot, 2)} lb/cu ft × 27 = ${formatNumber(poundsPerYard, 0)} lb.`,
+  );
+  steps.push(
+    `Weight = ${formatNumber(cubicFeet, 2)} cu ft × ${formatNumber(input.poundsPerCubicFoot, 2)} lb/cu ft = ${formatNumber(pounds, 0)} lb (${formatNumber(shortTons, 2)} short tons, ${formatNumber(kilograms, 0)} kg).`,
+  );
+  if (bagPounds !== null && cubicFeetPerBag !== null) {
+    steps.push(
+      `One ${formatNumber(cubicFeetPerBag, 2)} cu ft bag at this density weighs ${formatNumber(bagPounds, 1)} lb.`,
+    );
+  }
+  steps.push(
+    `Pickup check: ${formatNumber(pounds, 0)} lb ÷ ${formatNumber(payloadPounds, 0)} lb payload = ${formatNumber(trips, 0)} ${noun(trips, "trip", "trips")}.`,
+  );
+
+  return {
+    ok: true,
+    value: {
+      mode: input.mode,
+      cubicYards,
+      cubicFeet,
+      bags,
+      cubicFeetPerBag,
+      poundsPerCubicFoot: input.poundsPerCubicFoot,
+      poundsPerYard,
+      pounds,
+      shortTons,
+      kilograms,
+      payloadPounds,
+      trips,
+      fitsOneTrip: trips <= 1,
+      bagPounds,
+      haulNote: haulNoteForWeight(pounds, payloadPounds),
+      steps,
+    },
+  };
+}
+
+export function mulchWeightFromFields(fields: MulchWeightFields): Result<MulchWeightOrder> {
+  if (!isMulchWeightMode(fields.mode)) return fail("Choose yards or bags.", "mode");
+  const density = parseDecimal(fields.density);
+  if (density === null) return fail("Enter a density.", "density");
+  if (fields.mode === "yards") {
+    const yards = parseDecimal(fields.yards);
+    if (yards === null) return fail("Enter cubic yards.", "yards");
+    return calculateMulchWeight({ mode: "yards", cubicYards: yards, poundsPerCubicFoot: density });
+  }
+  const bags = parseDecimal(fields.bags);
+  if (bags === null) return fail("Enter a number of bags.", "bags");
+  const bagSize = parseDecimal(fields.bagSize);
+  if (bagSize === null) return fail("Choose a bag size.", "bagSize");
+  return calculateMulchWeight({
+    mode: "bags",
+    bags,
+    cubicFeetPerBag: bagSize,
+    poundsPerCubicFoot: density,
+  });
+}

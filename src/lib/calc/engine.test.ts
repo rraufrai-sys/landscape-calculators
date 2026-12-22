@@ -3,7 +3,9 @@ import {
   areaSodOrderFromFields,
   bagsToCubicYards,
   calculateAreaSodOrder,
+  calculateGravelCover,
   calculateMulchBags,
+  calculateMulchWeight,
   CENTIMETERS_PER_INCH,
   convertDepth,
   convertLength,
@@ -14,6 +16,8 @@ import {
   densityToDisplay,
   formatFieldNumber,
   gravelBags,
+  gravelCoverFromFields,
+  gravelCoverPresets,
   gravelPresets,
   KG_PER_M3_PER_LB_PER_FT3,
   kilogramsPerCubicMeter,
@@ -21,6 +25,10 @@ import {
   mulchBags,
   mulchBagsFromFields,
   mulchPresets,
+  mulchWeightDensity,
+  mulchWeightFromFields,
+  mulchWeightPresetById,
+  mulchWeightPresets,
   orderCount,
   parseDecimal,
   POUNDS_PER_SHORT_TON,
@@ -558,6 +566,95 @@ describe("tons, bags, and sod pallets", () => {
       }),
     );
     expect(typed.cubicYards).toBeCloseTo(200 / 27, 8);
+  });
+
+  it("covers about 76 square feet with one ton of crushed stone at 3 inches", () => {
+    const order = unwrap(
+      calculateGravelCover({
+        shortTons: 1,
+        depthInches: 3,
+        poundsPerCubicFoot: 105,
+        pathWidthFeet: 10,
+      }),
+    );
+    expect(order.cubicFeet).toBeCloseTo(2000 / 105, 8);
+    expect(order.cubicYards).toBeCloseTo(2000 / 2835, 8);
+    expect(order.areaSqFt).toBeCloseTo((108 * 2000) / 2835, 8);
+    expect(order.areaSqM).toBeCloseTo(order.areaSqFt * METERS_PER_FOOT ** 2, 8);
+    expect(order.pathLengthFeet).toBeCloseTo(order.areaSqFt / 10, 8);
+    expect(presetById(gravelCoverPresets, "limestone-driveway").poundsPerCubicFoot).toBe(110);
+
+    const typed = unwrap(
+      gravelCoverFromFields({
+        tons: "5",
+        depth: "2",
+        density: "105",
+        pathWidth: "10",
+      }),
+    );
+    expect(typed.areaSqFt).toBeCloseTo(squareFeetFromShortTons(5, 105, 2), 8);
+  });
+
+  it("weighs one damp hardwood yard and a stack of 2 cubic foot bags", () => {
+    const hardwood = mulchWeightPresetById("hardwood-bark");
+    expect(mulchWeightDensity(hardwood, "damp")).toBe(22);
+    expect(mulchWeightPresets).toHaveLength(6);
+
+    const yard = unwrap(
+      calculateMulchWeight({
+        mode: "yards",
+        cubicYards: 1,
+        poundsPerCubicFoot: 22,
+      }),
+    );
+    expect(yard.pounds).toBeCloseTo(594, 8);
+    expect(yard.shortTons).toBeCloseTo(594 / 2000, 8);
+    expect(yard.fitsOneTrip).toBe(true);
+    expect(yard.trips).toBe(1);
+
+    const wet = unwrap(
+      calculateMulchWeight({
+        mode: "yards",
+        cubicYards: 1,
+        poundsPerCubicFoot: 30,
+      }),
+    );
+    expect(wet.pounds).toBeCloseTo(810, 8);
+    expect(wet.fitsOneTrip).toBe(true);
+
+    const twoYards = unwrap(
+      calculateMulchWeight({
+        mode: "yards",
+        cubicYards: 2,
+        poundsPerCubicFoot: 22,
+      }),
+    );
+    expect(twoYards.pounds).toBeCloseTo(1188, 8);
+    expect(twoYards.trips).toBe(1);
+
+    const twoWetYards = unwrap(
+      calculateMulchWeight({
+        mode: "yards",
+        cubicYards: 2,
+        poundsPerCubicFoot: 30,
+      }),
+    );
+    expect(twoWetYards.pounds).toBeCloseTo(1620, 8);
+    expect(twoWetYards.fitsOneTrip).toBe(false);
+    expect(twoWetYards.trips).toBe(2);
+
+    const bags = unwrap(
+      mulchWeightFromFields({
+        mode: "bags",
+        yards: "",
+        bags: "14",
+        bagSize: "2",
+        density: "22",
+      }),
+    );
+    expect(bags.cubicFeet).toBeCloseTo(28, 8);
+    expect(bags.pounds).toBeCloseTo(616, 8);
+    expect(bags.bagPounds).toBeCloseTo(44, 8);
   });
 });
 
