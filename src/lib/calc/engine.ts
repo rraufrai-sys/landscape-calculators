@@ -1,4 +1,8 @@
-import type { BagSpec } from "./materials";
+import {
+  SOD_POUNDS_PER_SQ_FT_HEAVY,
+  SOD_POUNDS_PER_SQ_FT_LIGHT,
+  type BagSpec,
+} from "./materials";
 
 export type Shape = "rectangle" | "circle" | "triangle";
 export type UnitSystem = "us" | "metric";
@@ -316,7 +320,7 @@ function requirePositive(value: number, label: string, field: string): CalcFailu
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return fail(`Enter a number for ${label}.`, field);
   }
-  if (value <= 0) return fail(`Enter a ${label} greater than zero.`, field);
+  if (value <= 0) return fail(`Enter ${indefiniteArticle(label)} ${label} greater than zero.`, field);
   return null;
 }
 
@@ -363,6 +367,10 @@ function formatPounds(value: number): string {
 
 function noun(count: number, singular: string, pluralWord: string): string {
   return Math.abs(count - 1) < 0.001 ? singular : pluralWord;
+}
+
+function indefiniteArticle(label: string): string {
+  return /^[aeiou]/i.test(label.trim()) ? "an" : "a";
 }
 
 function bagSentence(
@@ -1398,6 +1406,342 @@ export function mulchWeightFromFields(fields: MulchWeightFields): Result<MulchWe
     mode: "bags",
     bags,
     cubicFeetPerBag: bagSize,
+    poundsPerCubicFoot: density,
+  });
+}
+
+export type SodWeightMode = "area" | "rolls" | "pallets";
+
+export interface SodWeightInput {
+  mode: SodWeightMode;
+  areaSqFt?: number;
+  rolls?: number;
+  pallets?: number;
+  sqFtPerPiece?: number;
+  sqFtPerPallet?: number;
+  poundsPerSqFt: number;
+  payloadPounds?: number;
+}
+
+export interface SodWeightOrder {
+  mode: SodWeightMode;
+  squareFeet: number;
+  rolls: number | null;
+  pallets: number | null;
+  sqFtPerPiece: number | null;
+  sqFtPerPallet: number | null;
+  poundsPerSqFt: number;
+  pounds: number;
+  lightPounds: number;
+  heavyPounds: number;
+  shortTons: number;
+  kilograms: number;
+  payloadPounds: number;
+  trips: number;
+  fitsOneTrip: boolean;
+  haulNote: string;
+  steps: string[];
+}
+
+export interface SodWeightFields {
+  mode: string;
+  area: string;
+  rolls: string;
+  pallets: string;
+  piece: string;
+  pallet: string;
+  rate: string;
+}
+
+const SOD_WEIGHT_MODES: readonly SodWeightMode[] = ["area", "rolls", "pallets"];
+
+function isSodWeightMode(value: string): value is SodWeightMode {
+  return SOD_WEIGHT_MODES.includes(value as SodWeightMode);
+}
+
+export function sodHaulNoteForWeight(pounds: number, payloadPounds: number): string {
+  const trips = pounds <= 0 ? 0 : Math.ceil(pounds / payloadPounds - 1e-9);
+  const payload = formatNumber(payloadPounds, 0);
+  if (trips <= 1) {
+    return `This load is within a typical half-ton pickup payload of about ${payload} pounds, before passengers and tools. A fresh pallet is often heavier than that check. Read the payload sticker, and plan on delivery when the farm will drop the pallet.`;
+  }
+  const tripWord = noun(trips, "trip", "trips");
+  return `This load is over a typical half-ton pickup payload of about ${payload} pounds. Plan on ${formatNumber(trips, 0)} ${tripWord}, a heavier truck, a trailer rated for the weight, or delivery. Fresh sod is a compact, wet load.`;
+}
+
+export function summarizeSodWeight(order: SodWeightOrder): string {
+  const pounds = formatNumber(order.pounds, 0);
+  const tons = formatNumber(order.shortTons, 2);
+  const kilograms = formatNumber(order.kilograms, 0);
+  const area = formatNumber(order.squareFeet, 1);
+  if (order.mode === "rolls" && order.rolls !== null) {
+    const rollWord = noun(order.rolls, "roll", "rolls");
+    return `${pounds} pounds (${tons} short tons, ${kilograms} kg) for ${formatNumber(order.rolls, 2)} ${rollWord}, or ${area} square feet.`;
+  }
+  if (order.mode === "pallets" && order.pallets !== null) {
+    const palletWord = noun(order.pallets, "pallet", "pallets");
+    return `${pounds} pounds (${tons} short tons, ${kilograms} kg) for ${formatNumber(order.pallets, 2)} ${palletWord}, or ${area} square feet.`;
+  }
+  return `${pounds} pounds (${tons} short tons, ${kilograms} kg) for ${area} square feet of sod.`;
+}
+
+export function calculateSodWeight(input: SodWeightInput): Result<SodWeightOrder> {
+  if (!isSodWeightMode(input.mode)) return fail("Choose square feet, rolls, or pallets.", "mode");
+  const rateError = requirePositive(input.poundsPerSqFt, "weight rate", "rate");
+  if (rateError) return rateError;
+  const payloadPounds = input.payloadPounds ?? HALF_TON_PICKUP_PAYLOAD_POUNDS;
+  const payloadError = requirePositive(payloadPounds, "payload", "payload");
+  if (payloadError) return payloadError;
+
+  let squareFeet = 0;
+  let rolls: number | null = null;
+  let pallets: number | null = null;
+  let sqFtPerPiece: number | null = null;
+  let sqFtPerPallet: number | null = null;
+  const steps: string[] = [];
+
+  if (input.mode === "area") {
+    const areaError = requirePositive(input.areaSqFt ?? Number.NaN, "area", "area");
+    if (areaError) return areaError;
+    squareFeet = input.areaSqFt as number;
+    steps.push(`Area = ${formatNumber(squareFeet, 2)} sq ft.`);
+  } else if (input.mode === "rolls") {
+    const rollError = requirePositive(input.rolls ?? Number.NaN, "roll count", "rolls");
+    if (rollError) return rollError;
+    const pieceError = requirePositive(input.sqFtPerPiece ?? Number.NaN, "roll size", "piece");
+    if (pieceError) return pieceError;
+    rolls = input.rolls as number;
+    sqFtPerPiece = input.sqFtPerPiece as number;
+    squareFeet = rolls * sqFtPerPiece;
+    steps.push(
+      `Area = ${formatNumber(rolls, 2)} rolls × ${formatNumber(sqFtPerPiece, 2)} sq ft = ${formatNumber(squareFeet, 2)} sq ft.`,
+    );
+  } else {
+    const palletCountError = requirePositive(input.pallets ?? Number.NaN, "pallet count", "pallets");
+    if (palletCountError) return palletCountError;
+    const palletSizeError = requirePositive(input.sqFtPerPallet ?? Number.NaN, "pallet size", "pallet");
+    if (palletSizeError) return palletSizeError;
+    pallets = input.pallets as number;
+    sqFtPerPallet = input.sqFtPerPallet as number;
+    squareFeet = pallets * sqFtPerPallet;
+    steps.push(
+      `Area = ${formatNumber(pallets, 2)} pallets × ${formatNumber(sqFtPerPallet, 2)} sq ft = ${formatNumber(squareFeet, 2)} sq ft.`,
+    );
+  }
+
+  const pounds = squareFeet * input.poundsPerSqFt;
+  const lightPounds = squareFeet * SOD_POUNDS_PER_SQ_FT_LIGHT;
+  const heavyPounds = squareFeet * SOD_POUNDS_PER_SQ_FT_HEAVY;
+  const shortTons = pounds / POUNDS_PER_SHORT_TON;
+  const kilograms = pounds * KILOGRAMS_PER_POUND;
+  const trips = pounds <= 0 ? 0 : Math.ceil(pounds / payloadPounds - 1e-9);
+
+  if (![squareFeet, pounds, lightPounds, heavyPounds, shortTons, kilograms].every(Number.isFinite)) {
+    return fail("That quantity is too large to calculate.", input.mode === "rolls" ? "rolls" : input.mode === "pallets" ? "pallets" : "area");
+  }
+
+  steps.push(
+    `Weight = ${formatNumber(squareFeet, 2)} sq ft × ${formatNumber(input.poundsPerSqFt, 2)} lb/sq ft = ${formatNumber(pounds, 0)} lb (${formatNumber(shortTons, 2)} short tons, ${formatNumber(kilograms, 0)} kg).`,
+  );
+  steps.push(
+    `Planning band = ${formatNumber(squareFeet, 2)} × 3 to ${formatNumber(squareFeet, 2)} × 5 = ${formatNumber(lightPounds, 0)} to ${formatNumber(heavyPounds, 0)} lb.`,
+  );
+  steps.push(
+    `Pickup check: ${formatNumber(pounds, 0)} lb ÷ ${formatNumber(payloadPounds, 0)} lb payload = ${formatNumber(trips, 0)} ${noun(trips, "trip", "trips")}.`,
+  );
+
+  return {
+    ok: true,
+    value: {
+      mode: input.mode,
+      squareFeet,
+      rolls,
+      pallets,
+      sqFtPerPiece,
+      sqFtPerPallet,
+      poundsPerSqFt: input.poundsPerSqFt,
+      pounds,
+      lightPounds,
+      heavyPounds,
+      shortTons,
+      kilograms,
+      payloadPounds,
+      trips,
+      fitsOneTrip: trips <= 1,
+      haulNote: sodHaulNoteForWeight(pounds, payloadPounds),
+      steps,
+    },
+  };
+}
+
+export function sodWeightFromFields(fields: SodWeightFields): Result<SodWeightOrder> {
+  if (!isSodWeightMode(fields.mode)) return fail("Choose square feet, rolls, or pallets.", "mode");
+  const rate = parseDecimal(fields.rate);
+  if (rate === null) return fail("Enter a weight rate.", "rate");
+  if (fields.mode === "area") {
+    const area = parseDecimal(fields.area);
+    if (area === null) return fail("Enter an area in square feet.", "area");
+    return calculateSodWeight({ mode: "area", areaSqFt: area, poundsPerSqFt: rate });
+  }
+  if (fields.mode === "rolls") {
+    const rolls = parseDecimal(fields.rolls);
+    if (rolls === null) return fail("Enter a number of rolls.", "rolls");
+    const piece = parseDecimal(fields.piece);
+    if (piece === null) return fail("Enter a roll size.", "piece");
+    return calculateSodWeight({
+      mode: "rolls",
+      rolls,
+      sqFtPerPiece: piece,
+      poundsPerSqFt: rate,
+    });
+  }
+  const pallets = parseDecimal(fields.pallets);
+  if (pallets === null) return fail("Enter a number of pallets.", "pallets");
+  const pallet = parseDecimal(fields.pallet);
+  if (pallet === null) return fail("Enter a pallet size.", "pallet");
+  return calculateSodWeight({
+    mode: "pallets",
+    pallets,
+    sqFtPerPallet: pallet,
+    poundsPerSqFt: rate,
+  });
+}
+
+export type GravelYardMode = "yards-to-tons" | "tons-to-yards";
+
+export interface GravelYardInput {
+  mode: GravelYardMode;
+  cubicYards?: number;
+  shortTons?: number;
+  poundsPerCubicFoot: number;
+}
+
+export interface GravelYardOrder {
+  mode: GravelYardMode;
+  cubicYards: number;
+  cubicFeet: number;
+  poundsPerCubicFoot: number;
+  poundsPerYard: number;
+  tonsPerYard: number;
+  pounds: number;
+  shortTons: number;
+  kilograms: number;
+  steps: string[];
+}
+
+export interface GravelYardFields {
+  mode: string;
+  yards: string;
+  tons: string;
+  density: string;
+}
+
+const GRAVEL_YARD_MODES: readonly GravelYardMode[] = ["yards-to-tons", "tons-to-yards"];
+
+function isGravelYardMode(value: string): value is GravelYardMode {
+  return GRAVEL_YARD_MODES.includes(value as GravelYardMode);
+}
+
+export function summarizeGravelYard(order: GravelYardOrder): string {
+  const tons = formatNumber(order.shortTons, 2);
+  const yards = formatNumber(order.cubicYards, 2);
+  const pounds = formatNumber(order.pounds, 0);
+  if (order.mode === "tons-to-yards") {
+    const tonWord = noun(Number(tons), "ton", "tons");
+    const yardWord = noun(Number(yards), "yard", "yards");
+    return `${yards} cubic ${yardWord} from ${tons} short ${tonWord} at ${formatNumber(order.poundsPerCubicFoot, 2)} pounds per cubic foot. That is ${pounds} pounds.`;
+  }
+  const yardWord = noun(Number(yards), "yard", "yards");
+  return `${tons} short tons (${pounds} pounds) for ${yards} cubic ${yardWord} at ${formatNumber(order.poundsPerCubicFoot, 2)} pounds per cubic foot.`;
+}
+
+export function calculateGravelYard(input: GravelYardInput): Result<GravelYardOrder> {
+  if (!isGravelYardMode(input.mode)) return fail("Choose yards or tons.", "mode");
+  const densityError = requirePositive(input.poundsPerCubicFoot, "density", "density");
+  if (densityError) return densityError;
+
+  let cubicYards = 0;
+  let shortTons = 0;
+  const steps: string[] = [];
+  const poundsPerYard = poundsPerCubicYard(input.poundsPerCubicFoot);
+  const tonsPerYard = tonsPerCubicYard(input.poundsPerCubicFoot);
+
+  if (input.mode === "yards-to-tons") {
+    if (typeof input.cubicYards !== "number" || !Number.isFinite(input.cubicYards)) {
+      return fail("Enter cubic yards.", "yards");
+    }
+    if (input.cubicYards <= 0) return fail("Enter cubic yards greater than zero.", "yards");
+    cubicYards = input.cubicYards;
+    const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+    const pounds = cubicFeet * input.poundsPerCubicFoot;
+    shortTons = pounds / POUNDS_PER_SHORT_TON;
+    steps.push(`Cubic feet = ${formatNumber(cubicYards, 2)} cu yd × 27 = ${formatNumber(cubicFeet, 2)} cu ft.`);
+    steps.push(
+      `Pounds per yard = ${formatNumber(input.poundsPerCubicFoot, 2)} lb/cu ft × 27 = ${formatNumber(poundsPerYard, 0)} lb.`,
+    );
+    steps.push(
+      `Short tons per yard = ${formatNumber(poundsPerYard, 0)} ÷ 2,000 = ${formatNumber(tonsPerYard, 2)}.`,
+    );
+    steps.push(
+      `Weight = ${formatNumber(cubicYards, 2)} × ${formatNumber(tonsPerYard, 2)} = ${formatNumber(shortTons, 2)} short tons (${formatNumber(pounds, 0)} lb).`,
+    );
+  } else {
+    const tonsError = requirePositive(input.shortTons ?? Number.NaN, "tonnage", "tons");
+    if (tonsError) return tonsError;
+    shortTons = input.shortTons as number;
+    cubicYards = cubicYardsFromShortTons(shortTons, input.poundsPerCubicFoot);
+    const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+    const pounds = shortTons * POUNDS_PER_SHORT_TON;
+    steps.push(`Weight = ${formatNumber(shortTons, 2)} short tons × 2,000 = ${formatNumber(pounds, 0)} lb.`);
+    steps.push(
+      `Cubic feet = ${formatNumber(pounds, 0)} lb ÷ ${formatNumber(input.poundsPerCubicFoot, 2)} lb/cu ft = ${formatNumber(cubicFeet, 2)} cu ft.`,
+    );
+    steps.push(`Cubic yards = ${formatNumber(cubicFeet, 2)} ÷ 27 = ${formatNumber(cubicYards, 2)}.`);
+  }
+
+  const cubicFeet = cubicYards * CUBIC_FEET_PER_CUBIC_YARD;
+  const pounds = cubicFeet * input.poundsPerCubicFoot;
+  const kilograms = pounds * KILOGRAMS_PER_POUND;
+
+  if (![cubicYards, cubicFeet, pounds, shortTons, kilograms, tonsPerYard].every(Number.isFinite)) {
+    return fail("That quantity is too large to calculate.", input.mode === "tons-to-yards" ? "tons" : "yards");
+  }
+
+  return {
+    ok: true,
+    value: {
+      mode: input.mode,
+      cubicYards,
+      cubicFeet,
+      poundsPerCubicFoot: input.poundsPerCubicFoot,
+      poundsPerYard,
+      tonsPerYard,
+      pounds,
+      shortTons,
+      kilograms,
+      steps,
+    },
+  };
+}
+
+export function gravelYardFromFields(fields: GravelYardFields): Result<GravelYardOrder> {
+  if (!isGravelYardMode(fields.mode)) return fail("Choose yards or tons.", "mode");
+  const density = parseDecimal(fields.density);
+  if (density === null) return fail("Enter a density.", "density");
+  if (fields.mode === "yards-to-tons") {
+    const yards = parseDecimal(fields.yards);
+    if (yards === null) return fail("Enter cubic yards.", "yards");
+    return calculateGravelYard({
+      mode: "yards-to-tons",
+      cubicYards: yards,
+      poundsPerCubicFoot: density,
+    });
+  }
+  const tons = parseDecimal(fields.tons);
+  if (tons === null) return fail("Enter tons of gravel.", "tons");
+  return calculateGravelYard({
+    mode: "tons-to-yards",
+    shortTons: tons,
     poundsPerCubicFoot: density,
   });
 }

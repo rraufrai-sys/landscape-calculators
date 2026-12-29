@@ -4,8 +4,10 @@ import {
   bagsToCubicYards,
   calculateAreaSodOrder,
   calculateGravelCover,
+  calculateGravelYard,
   calculateMulchBags,
   calculateMulchWeight,
+  calculateSodWeight,
   CENTIMETERS_PER_INCH,
   convertDepth,
   convertLength,
@@ -19,6 +21,8 @@ import {
   gravelCoverFromFields,
   gravelCoverPresets,
   gravelPresets,
+  gravelYardFromFields,
+  gravelYardPresets,
   KG_PER_M3_PER_LB_PER_FT3,
   kilogramsPerCubicMeter,
   METERS_PER_FOOT,
@@ -37,10 +41,18 @@ import {
   soilBags,
   soilPresets,
   sodOrderFromFields,
+  SOD_POUNDS_PER_SQ_FT_HEAVY,
+  SOD_POUNDS_PER_SQ_FT_LIGHT,
+  SOD_POUNDS_PER_SQ_FT_TYPICAL,
+  sodWeightFromFields,
+  sodWeightPresetById,
+  sodWeightPresets,
   sqFtPerCubicYard,
   SQUARE_FEET_PER_CUBIC_YARD_AT_ONE_INCH,
   squareFeetFromShortTons,
+  summarizeGravelYard,
   summarizeSod,
+  summarizeSodWeight,
   summarizeVolume,
   tonsPerCubicYard,
   unwrap,
@@ -655,6 +667,105 @@ describe("tons, bags, and sod pallets", () => {
     expect(bags.cubicFeet).toBeCloseTo(28, 8);
     expect(bags.pounds).toBeCloseTo(616, 8);
     expect(bags.bagPounds).toBeCloseTo(44, 8);
+  });
+
+  it("weighs sod from square feet, rolls, and pallets on the 3 to 5 pound band", () => {
+    expect(SOD_POUNDS_PER_SQ_FT_LIGHT).toBe(3);
+    expect(SOD_POUNDS_PER_SQ_FT_TYPICAL).toBe(4);
+    expect(SOD_POUNDS_PER_SQ_FT_HEAVY).toBe(5);
+    expect(sodWeightPresets).toHaveLength(3);
+    expect(sodWeightPresetById("typical").poundsPerSqFt).toBe(4);
+
+    const pallet = unwrap(
+      calculateSodWeight({
+        mode: "pallets",
+        pallets: 1,
+        sqFtPerPallet: 450,
+        poundsPerSqFt: 4,
+      }),
+    );
+    expect(pallet.squareFeet).toBeCloseTo(450, 8);
+    expect(pallet.pounds).toBeCloseTo(1800, 8);
+    expect(pallet.lightPounds).toBeCloseTo(1350, 8);
+    expect(pallet.heavyPounds).toBeCloseTo(2250, 8);
+    expect(pallet.shortTons).toBeCloseTo(0.9, 8);
+    expect(pallet.fitsOneTrip).toBe(false);
+    expect(pallet.trips).toBe(2);
+
+    const rolls = unwrap(
+      sodWeightFromFields({
+        mode: "rolls",
+        area: "",
+        rolls: "45",
+        pallets: "",
+        piece: "10",
+        pallet: "",
+        rate: "4",
+      }),
+    );
+    expect(rolls.squareFeet).toBeCloseTo(450, 8);
+    expect(rolls.pounds).toBeCloseTo(1800, 8);
+
+    const area = unwrap(
+      calculateSodWeight({
+        mode: "area",
+        areaSqFt: 1000,
+        poundsPerSqFt: 5,
+      }),
+    );
+    expect(area.pounds).toBeCloseTo(5000, 8);
+    expect(area.lightPounds).toBeCloseTo(3000, 8);
+    expect(area.heavyPounds).toBeCloseTo(5000, 8);
+    expect(summarizeSodWeight(pallet)).toContain("1 pallet");
+
+    const zeroArea = calculateSodWeight({
+      mode: "area",
+      areaSqFt: 0,
+      poundsPerSqFt: 4,
+    });
+    expect(zeroArea.ok).toBe(false);
+    if (!zeroArea.ok) expect(zeroArea.error).toBe("Enter an area greater than zero.");
+  });
+
+  it("converts cubic yards of gravel to short tons by density", () => {
+    expect(presetById(gravelYardPresets, "wet-gravel").poundsPerCubicFoot).toBe(125);
+    expect(tonsPerCubicYard(100)).toBeCloseTo(1.35, 10);
+    expect(tonsPerCubicYard(105)).toBeCloseTo(1.4175, 10);
+    expect(tonsPerCubicYard(125)).toBeCloseTo(1.6875, 10);
+    expect(poundsPerCubicYard(105)).toBe(2835);
+
+    const yard = unwrap(
+      calculateGravelYard({
+        mode: "yards-to-tons",
+        cubicYards: 1,
+        poundsPerCubicFoot: 105,
+      }),
+    );
+    expect(yard.cubicFeet).toBeCloseTo(27, 8);
+    expect(yard.pounds).toBeCloseTo(2835, 8);
+    expect(yard.shortTons).toBeCloseTo(1.4175, 10);
+    expect(yard.tonsPerYard).toBeCloseTo(1.4175, 10);
+
+    const pea = unwrap(
+      gravelYardFromFields({
+        mode: "yards-to-tons",
+        yards: "2",
+        tons: "",
+        density: "100",
+      }),
+    );
+    expect(pea.shortTons).toBeCloseTo(2.7, 10);
+    expect(pea.pounds).toBeCloseTo(5400, 8);
+
+    const back = unwrap(
+      calculateGravelYard({
+        mode: "tons-to-yards",
+        shortTons: 1.4175,
+        poundsPerCubicFoot: 105,
+      }),
+    );
+    expect(back.cubicYards).toBeCloseTo(1, 8);
+    expect(summarizeGravelYard(back)).toContain("1 cubic yard from");
   });
 });
 

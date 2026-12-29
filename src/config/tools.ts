@@ -71,4 +71,20 @@ export const tools: readonly Tool[] = [
     detail:
       "Dry, damp, and wet weights by mulch type, with a pickup payload check for hauling.",
   },
+  {
+    href: "/sod-weight-calculator/",
+    name: "Sod weight calculator",
+    shortName: "Sod weight",
+    summary: "Pounds and short tons from square feet, rolls, or pallets.",
+    detail:
+      "Estimate sod weight from area, rolls, or pallets, using the 3 to 5 pound planning band.",
+  },
+  {
+    href: "/how-many-tons-in-a-cubic-yard-of-gravel/",
+    name: "Tons in a yard of gravel",
+    shortName: "Gravel yard",
+    summary: "Short tons per cubic yard, by gravel type.",
+    detail:
+      "Convert cubic yards of gravel to short tons, and tons back to yards, at the density of each stone.",
+  },
 ] as const;

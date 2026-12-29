@@ -1,0 +1,212 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import Limitations from "../components/Limitations.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import SodWeightCalculator from "../components/SodWeightCalculator.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { sodWeightExample } from "../config/examples";
+import {
+  formatNumber,
+  HALF_TON_PICKUP_PAYLOAD_POUNDS,
+  KILOGRAMS_PER_POUND,
+  POUNDS_PER_SHORT_TON,
+  SOD_POUNDS_PER_SQ_FT_HEAVY,
+  SOD_POUNDS_PER_SQ_FT_LIGHT,
+  SOD_POUNDS_PER_SQ_FT_TYPICAL,
+  sodWeightFromFields,
+  sodWeightPresetById,
+  sodWeightPresets,
+  unwrap,
+} from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "Sod Weight Calculator";
+const description =
+  "Estimate sod weight in pounds, short tons, and kilograms from square feet, rolls, or pallets, using the 3 to 5 pound planning band.";
+const typical = sodWeightPresetById(sodWeightExample.presetId);
+const lightRoll = 10 * SOD_POUNDS_PER_SQ_FT_LIGHT;
+const heavyRoll = 10 * SOD_POUNDS_PER_SQ_FT_HEAVY;
+const typicalRoll = 10 * SOD_POUNDS_PER_SQ_FT_TYPICAL;
+const lightPallet = 450 * SOD_POUNDS_PER_SQ_FT_LIGHT;
+const typicalPallet = 450 * SOD_POUNDS_PER_SQ_FT_TYPICAL;
+const heavyPallet = 450 * SOD_POUNDS_PER_SQ_FT_HEAVY;
+const answer = `Fresh sod is commonly planned at about 3 to 5 pounds per square foot. Pounds equal square feet times that rate. A 10 square foot roll is about 30 to 50 pounds. A 450 square foot pallet is about 1,350 to 2,250 pounds, or 0.68 to 1.13 short tons. Wet sod sits at the heavy end. Dried sod is lighter.`;
+const howToName = "How do I use this sod weight calculator?";
+const howToSteps = [
+  "Choose square feet, rolls, or pallets, then enter the quantity. Match the roll or pallet size to the farm ticket.",
+  "Choose dried, typical fresh, or fresh and wet, or type the pounds per square foot from the farm.",
+  "Read pounds, short tons, and kilograms, plus the 3 to 5 pound band and a pickup payload check.",
+];
+const pathname = "/sod-weight-calculator/";
+const crumb = "Sod Weight";
+const slabSqFt = (16 * 24) / 144;
+const example = unwrap(
+  sodWeightFromFields({
+    mode: "pallets",
+    area: String(sodWeightExample.areaSqFt),
+    rolls: String(sodWeightExample.rolls),
+    pallets: String(sodWeightExample.pallets),
+    piece: String(sodWeightExample.sqFtPerPiece),
+    pallet: String(sodWeightExample.sqFtPerPallet),
+    rate: String(typical.poundsPerSqFt),
+  }),
+);
+const weightRows = [
+  { label: "10 sq ft roll", sqFt: 10 },
+  { label: "16 by 24 inch slab", sqFt: slabSqFt },
+  { label: "400 sq ft pallet", sqFt: 400 },
+  { label: "450 sq ft pallet", sqFt: 450 },
+  { label: "500 sq ft pallet", sqFt: 500 },
+  { label: "1,000 sq ft lawn", sqFt: 1000 },
+].map((row) => ({
+  ...row,
+  light: row.sqFt * SOD_POUNDS_PER_SQ_FT_LIGHT,
+  typical: row.sqFt * SOD_POUNDS_PER_SQ_FT_TYPICAL,
+  heavy: row.sqFt * SOD_POUNDS_PER_SQ_FT_HEAVY,
+}));
+const faqs: Faq[] = [
+  {
+    question: "How much does sod weigh?",
+    answer: `There is no single official weight. Fresh sod is commonly planned at about 3 to 5 pounds per square foot. Pounds = square feet × that rate. A 10 square foot roll is about ${formatNumber(lightRoll, 0)} to ${formatNumber(heavyRoll, 0)} pounds. The midpoint of that band is ${SOD_POUNDS_PER_SQ_FT_TYPICAL} pounds per square foot, or ${formatNumber(typicalRoll, 0)} pounds for that roll.`,
+  },
+  {
+    question: "How much does a pallet of sod weigh?",
+    answer: `A 450 square foot pallet at 3 to 5 pounds per square foot is about ${formatNumber(lightPallet, 0)} to ${formatNumber(heavyPallet, 0)} pounds (${formatNumber(lightPallet / POUNDS_PER_SHORT_TON, 2)} to ${formatNumber(heavyPallet / POUNDS_PER_SHORT_TON, 2)} short tons). At the ${SOD_POUNDS_PER_SQ_FT_TYPICAL} pound midpoint it is ${formatNumber(typicalPallet, 0)} pounds. Fresh, wet sod sits toward the heavy end. Ask the farm before you plan to move it yourself.`,
+  },
+  {
+    question: "How much does a roll of sod weigh?",
+    answer: `A common 10 square foot roll at 3 to 5 pounds per square foot is about ${formatNumber(lightRoll, 0)} to ${formatNumber(heavyRoll, 0)} pounds. At ${SOD_POUNDS_PER_SQ_FT_TYPICAL} pounds per square foot it is ${formatNumber(typicalRoll, 0)} pounds. A 16 by 24 inch slab is 8/3 square feet, so the same rates give about ${formatNumber(slabSqFt * SOD_POUNDS_PER_SQ_FT_LIGHT, 1)} to ${formatNumber(slabSqFt * SOD_POUNDS_PER_SQ_FT_HEAVY, 1)} pounds.`,
+  },
+  {
+    question: "Can I haul a pallet of sod in a pickup?",
+    answer: `A typical half-ton pickup payload is about ${formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pounds, before passengers and tools. A 450 square foot pallet at the light end is ${formatNumber(lightPallet, 0)} pounds, which is under that check. At the typical ${formatNumber(typicalPallet, 0)} pounds and the heavy ${formatNumber(heavyPallet, 0)} pounds, it is over. Read the payload sticker. Delivery is the usual plan for a fresh pallet.`,
+  },
+  {
+    question: "Why does wet sod weigh more?",
+    answer:
+      "Sod is grass plus a layer of soil. Freshly cut sod holds soil moisture, so it sits toward 5 pounds per square foot. Sod that has dried on the pallet weighs less, and dried sod is also harder to establish. Plan the haul on the heavy figure if the pallet was watered or cut the same morning.",
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>Sod Weight Calculator</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <SodWeightCalculator
+      areaSqFt={sodWeightExample.areaSqFt}
+      rolls={sodWeightExample.rolls}
+      pallets={sodWeightExample.pallets}
+      sqFtPerPallet={sodWeightExample.sqFtPerPallet}
+      sqFtPerPiece={sodWeightExample.sqFtPerPiece}
+      presets={sodWeightPresets}
+      defaultPresetId={sodWeightExample.presetId}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How heavy is a pallet, a roll, or a lawn of sod?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="sod-weight-rectangle" />
+
+    <h2 id="weight-chart">How much do common sod pieces weigh?</h2>
+    <p>
+      The chart uses the 3 to 5 pound planning band already used on the sod calculator, plus the
+      {SOD_POUNDS_PER_SQ_FT_TYPICAL} pound midpoint. Pounds = square feet × pounds per square foot.
+      Short tons = pounds ÷ 2,000. These figures are estimates, not a scale ticket.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Planning weights. Light = sq ft × 3. Typical = sq ft × 4. Heavy = sq ft × 5.
+        </caption>
+        <thead>
+          <tr>
+            <th>Piece</th>
+            <th class="num">Sq ft</th>
+            <th class="num">At 3 lb/sq ft</th>
+            <th class="num">At 4 lb/sq ft</th>
+            <th class="num">At 5 lb/sq ft</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            weightRows.map((row) => (
+              <tr>
+                <td>{row.label}</td>
+                <td class="num">{formatNumber(row.sqFt, 2)}</td>
+                <td class="num">{formatNumber(row.light, 1)} lb</td>
+                <td class="num">{formatNumber(row.typical, 1)} lb</td>
+                <td class="num">{formatNumber(row.heavy, 1)} lb</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A 450 square foot pallet at the light end is {formatNumber(lightPallet / POUNDS_PER_SHORT_TON, 2)} short
+      tons. At the heavy end it is {formatNumber(heavyPallet / POUNDS_PER_SHORT_TON, 2)} short tons.
+      Kilograms = pounds × {KILOGRAMS_PER_POUND}. To turn a lawn measurement into pallets and rolls,
+      use the <a href="/sod-calculator/">sod calculator</a>. If you already have a square-foot total,
+      the <a href="/how-much-does-a-pallet-of-sod-cover/">pallet of sod coverage page</a> estimates
+      pallets and rolls from that area.
+    </p>
+
+    <h2 id="hauling">How much sod can a pickup or trailer haul?</h2>
+    <p>
+      Check the payload sticker, not the size of the bed. A typical half-ton pickup is planned here at
+      about {formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pounds of payload. Passengers and tools
+      come out of that number. One 10 square foot roll at {formatNumber(typicalRoll, 0)} pounds is a
+      hand load. One typical 450 square foot pallet at {formatNumber(typicalPallet, 0)} pounds is not
+      a pickup load.
+    </p>
+    <ul>
+      <li>Half-ton pickup: about 1,500 pounds is a planning payload. Many trucks are lower once people and gear are in the cab.</li>
+      <li>A light 450 square foot pallet at {formatNumber(lightPallet, 0)} pounds is under that check. A typical pallet at {formatNumber(typicalPallet, 0)} pounds and a wet pallet at {formatNumber(heavyPallet, 0)} pounds are over.</li>
+      <li>A utility trailer has its own GVWR. The trailer rating, the hitch, and the truck payload all have to cover the load.</li>
+      <li>Fresh sod heats up on the pallet. Lay it the day it arrives, and water it as it goes down.</li>
+    </ul>
+    <p>
+      The <a href="/sod-calculator/#sod-weight">sod calculator weight section</a> shows the same 3 to
+      5 pound band for a roll, a slab, and a pallet. This page starts from the quantity you already
+      have and adds a hauling check.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {sodWeightExample.pallets} pallet of {sodWeightExample.sqFtPerPallet} square feet is {formatNumber(example.squareFeet, 0)} square
+      feet. Times {typical.poundsPerSqFt} pounds per square foot, that is {formatNumber(example.pounds, 0)} pounds,
+      or {formatNumber(example.shortTons, 2)} short tons and {formatNumber(example.kilograms, 0)} kilograms.
+      The planning band for that pallet is {formatNumber(example.lightPounds, 0)} to {formatNumber(example.heavyPounds, 0)} pounds.
+      That typical load is over the {formatNumber(HALF_TON_PICKUP_PAYLOAD_POUNDS, 0)} pound pickup check,
+      so the trip count is {example.trips}. Switch to rolls to weigh {sodWeightExample.rolls} rolls of {sodWeightExample.sqFtPerPiece} square feet, which is the same {sodWeightExample.areaSqFt} square feet.
+    </p>
+
+    <AdSlot slotId="sod-weight-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>

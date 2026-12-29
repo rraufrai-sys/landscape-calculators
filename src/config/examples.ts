@@ -65,3 +65,20 @@ export const mulchWeightExample = {
   presetId: "hardwood-bark",
   moisture: "damp",
 } as const;
+
+/** One 450 square foot pallet at the typical fresh rate, used by the sod-weight page. */
+export const sodWeightExample = {
+  areaSqFt: 450,
+  rolls: 45,
+  pallets: 1,
+  sqFtPerPallet: 450,
+  sqFtPerPiece: 10,
+  presetId: "typical",
+} as const;
+
+/** One cubic yard of dry crushed stone, used by the yard-to-ton page. */
+export const gravelYardExample = {
+  yards: 1,
+  tons: 1.42,
+  presetId: "crushed-stone",
+} as const;

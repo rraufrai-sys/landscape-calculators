@@ -1,0 +1,224 @@
+---
+import AdSlot from "../components/AdSlot.astro";
+import Breadcrumb from "../components/Breadcrumb.astro";
+import FaqList from "../components/FaqList.astro";
+import GravelYardCalculator from "../components/GravelYardCalculator.astro";
+import Limitations from "../components/Limitations.astro";
+import RelatedTools from "../components/RelatedTools.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { gravelYardExample } from "../config/examples";
+import {
+  CUBIC_FEET_PER_CUBIC_YARD,
+  cubicYardsFromShortTons,
+  formatNumber,
+  gravelYardFromFields,
+  gravelYardPresets,
+  KILOGRAMS_PER_POUND,
+  POUNDS_PER_SHORT_TON,
+  poundsPerCubicYard,
+  presetById,
+  tonsPerCubicYard,
+  unwrap,
+} from "../lib/calc";
+import { calculatorJsonLd, type Faq } from "../lib/seo";
+
+const title = "How Many Tons in a Cubic Yard of Gravel?";
+const description =
+  "Convert cubic yards of gravel to short tons by stone type. Pea gravel, crushed stone, river rock, crusher run, and wet gravel.";
+const crushed = presetById(gravelYardPresets, gravelYardExample.presetId);
+const pea = presetById(gravelYardPresets, "pea-gravel");
+const lava = presetById(gravelYardPresets, "lava-rock");
+const wet = presetById(gravelYardPresets, "wet-gravel");
+const crusher = presetById(gravelYardPresets, "crusher-run");
+const crushedTons = tonsPerCubicYard(crushed.poundsPerCubicFoot);
+const peaTons = tonsPerCubicYard(pea.poundsPerCubicFoot);
+const lavaTons = tonsPerCubicYard(lava.poundsPerCubicFoot);
+const wetTons = tonsPerCubicYard(wet.poundsPerCubicFoot);
+const answer = `Short tons per cubic yard equal pounds per cubic foot times 27, divided by 2,000. Pea gravel at 100 pounds per cubic foot is 1.35 short tons per yard. Dry crushed stone at 105 pounds per cubic foot is about 1.42 short tons. Wet gravel at 125 pounds per cubic foot is heavier. One yard is 27 cubic feet.`;
+const howToName = "How do I use this gravel yard calculator?";
+const howToSteps = [
+  "Enter cubic yards of gravel. The form starts at 1 yard, which is 27 cubic feet.",
+  "Choose the gravel type, or type the density from the supplier ticket.",
+  "Read short tons, pounds, and tons per yard. Switch to tons if you need cubic yards back.",
+];
+const pathname = "/how-many-tons-in-a-cubic-yard-of-gravel/";
+const crumb = "Yard of Gravel";
+const example = unwrap(
+  gravelYardFromFields({
+    mode: "yards-to-tons",
+    yards: String(gravelYardExample.yards),
+    tons: String(gravelYardExample.tons),
+    density: String(crushed.poundsPerCubicFoot),
+  }),
+);
+const yardAmounts = [0.5, 1, 2, 3, 5, 10];
+const conversionRows = gravelYardPresets.map((preset) => ({
+  name: preset.name,
+  density: preset.poundsPerCubicFoot,
+  pounds: poundsPerCubicYard(preset.poundsPerCubicFoot),
+  tons: tonsPerCubicYard(preset.poundsPerCubicFoot),
+  yardsPerTon: cubicYardsFromShortTons(1, preset.poundsPerCubicFoot),
+}));
+const yardRows = yardAmounts.map((yards) => ({
+  yards,
+  pea: yards * peaTons,
+  crushed: yards * crushedTons,
+  wet: yards * wetTons,
+}));
+const faqs: Faq[] = [
+  {
+    question: "How many tons of gravel are in a cubic yard?",
+    answer: `It depends on the stone. Short tons per yard = pounds per cubic foot × 27 ÷ 2,000. Pea gravel and river rock at 100 pounds per cubic foot are ${formatNumber(peaTons, 2)} short tons per yard. Dry crushed stone at 105 pounds per cubic foot is about ${formatNumber(crushedTons, 2)} short tons. Wet gravel at 125 pounds per cubic foot is about ${formatNumber(wetTons, 2)} short tons.`,
+  },
+  {
+    question: "How much does a cubic yard of gravel weigh?",
+    answer: `Pounds per yard = pounds per cubic foot × 27. Pea gravel at 100 pounds per cubic foot is ${formatNumber(poundsPerCubicYard(100), 0)} pounds. Dry crushed stone at 105 pounds per cubic foot is ${formatNumber(poundsPerCubicYard(105), 0)} pounds. Crusher run at 110 pounds per cubic foot is ${formatNumber(poundsPerCubicYard(110), 0)} pounds. Lava rock at 50 pounds per cubic foot is ${formatNumber(poundsPerCubicYard(50), 0)} pounds.`,
+  },
+  {
+    question: "How many tons are in 2 or 5 cubic yards of gravel?",
+    answer: `Multiply the yards by the tons per yard. At 105 pounds per cubic foot, 2 yards of crushed stone are about ${formatNumber(2 * crushedTons, 2)} short tons, and 5 yards are about ${formatNumber(5 * crushedTons, 2)} short tons. At 100 pounds per cubic foot, those same yards of pea gravel are ${formatNumber(2 * peaTons, 2)} and ${formatNumber(5 * peaTons, 2)} short tons.`,
+  },
+  {
+    question: "Is a cubic yard of gravel the same as a ton?",
+    answer: `No. A short ton is 2,000 pounds, and a cubic yard is 27 cubic feet. Those match only when the material weighs about 74 pounds per cubic foot, which is lighter than ordinary gravel. At 105 pounds per cubic foot, one cubic yard is about ${formatNumber(crushedTons, 2)} short tons, so one ton is about ${formatNumber(cubicYardsFromShortTons(1, 105), 2)} cubic yards.`,
+  },
+  {
+    question: "Why do gravel types weigh different amounts per yard?",
+    answer: `Bulk density changes with particle size, moisture, and how tightly the load is packed. Lava rock is planned at 50 pounds per cubic foot, about ${formatNumber(lavaTons, 2)} short tons per yard. Crusher run is planned at 110 pounds per cubic foot, about ${formatNumber(tonsPerCubicYard(crusher.poundsPerCubicFoot), 2)} short tons. Use the supplier figure when the ticket prints one.`,
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  jsonLd={calculatorJsonLd({
+    name: crumb,
+    description,
+    pathname,
+    answer,
+    faqs,
+    howTo: { name: howToName, steps: howToSteps.map((text) => ({ text })) },
+  })}
+>
+  <header class="page-intro">
+    <Breadcrumb current={crumb} />
+    <p class="eyebrow">United States · feet and inches · US dollars</p>
+    <h1>How Many Tons in a Cubic Yard of Gravel?</h1>
+  </header>
+
+  <div class="calculator-wrap">
+    <GravelYardCalculator
+      yards={gravelYardExample.yards}
+      tons={gravelYardExample.tons}
+      presets={gravelYardPresets}
+      defaultPresetId={gravelYardExample.presetId}
+    />
+  </div>
+
+  <article class="prose guide">
+    <h2>How many short tons are in one cubic yard of gravel?</h2>
+    <p class="answer">{answer}</p>
+    <h2>{howToName}</h2>
+    <ol class="howto">
+      {howToSteps.map((step) => <li>{step}</li>)}
+    </ol>
+    <AdSlot slotId="gravel-yard-rectangle" />
+
+    <h2 id="conversion">How many tons does each gravel type weigh per yard?</h2>
+    <p>
+      The chart uses the planning densities already listed on the gravel calculator and the
+      methodology page. Pounds per yard = pounds per cubic foot × {CUBIC_FEET_PER_CUBIC_YARD}.
+      Short tons per yard = pounds per yard ÷ 2,000. Cubic yards per ton = 2,000 ÷ (density × 27).
+      Wet gravel uses the Engineering Toolbox figure of 125 pounds per cubic foot.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          One cubic yard at each planning density. Tons per yard = lb/cu ft × 27 ÷ 2,000.
+        </caption>
+        <thead>
+          <tr>
+            <th>Gravel type</th>
+            <th class="num">lb/cu ft</th>
+            <th class="num">Pounds per yard</th>
+            <th class="num">Short tons per yard</th>
+            <th class="num">Cubic yards per ton</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            conversionRows.map((row) => (
+              <tr>
+                <td>{row.name}</td>
+                <td class="num">{row.density}</td>
+                <td class="num">{formatNumber(row.pounds, 0)} lb</td>
+                <td class="num">{formatNumber(row.tons, 2)}</td>
+                <td class="num">{formatNumber(row.yardsPerTon, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A denser stone makes more tons per yard and fewer yards per ton. Lava rock is the light
+      exception on this site. Type the supplier density when the ticket prints one. To start from
+      length, width, and depth, use the <a href="/gravel-calculator/">gravel calculator</a>. To
+      start from tons and a depth, use the <a href="/how-much-does-a-ton-of-gravel-cover/">ton of gravel coverage page</a>.
+    </p>
+
+    <h2 id="orders">How many tons are in common yard orders?</h2>
+    <p>
+      Short tons = cubic yards × tons per yard. The chart uses pea gravel at 100 pounds per cubic
+      foot, dry crushed stone at 105, and wet gravel at 125. A short ton is {POUNDS_PER_SHORT_TON.toLocaleString("en-US")} pounds.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          Short tons for common yard orders. Tons = yards × lb/cu ft × 27 ÷ 2,000.
+        </caption>
+        <thead>
+          <tr>
+            <th>Cubic yards</th>
+            <th class="num">Pea gravel, 100 lb</th>
+            <th class="num">Crushed stone, 105 lb</th>
+            <th class="num">Wet gravel, 125 lb</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            yardRows.map((row) => (
+              <tr>
+                <td>{formatNumber(row.yards, 1)}</td>
+                <td class="num">{formatNumber(row.pea, 2)}</td>
+                <td class="num">{formatNumber(row.crushed, 2)}</td>
+                <td class="num">{formatNumber(row.wet, 2)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Half a yard of crushed stone is about {formatNumber(0.5 * crushedTons, 2)} short tons. Ten
+      yards are about {formatNumber(10 * crushedTons, 2)} short tons. Kilograms = pounds × {KILOGRAMS_PER_POUND}.
+      These figures are loose planning weights. Compaction changes the finished volume, not the
+      conversion of the load that left the quarry.
+    </p>
+
+    <h2 id="example">What does the example in the form come out to?</h2>
+    <p>
+      {gravelYardExample.yards} cubic yard of dry crushed stone at {crushed.poundsPerCubicFoot} pounds
+      per cubic foot is {formatNumber(example.cubicFeet, 0)} cubic feet. Times {crushed.poundsPerCubicFoot},
+      that is {formatNumber(example.pounds, 0)} pounds, or {formatNumber(example.shortTons, 2)} short
+      tons and {formatNumber(example.kilograms, 0)} kilograms. Switch to tons to turn {formatNumber(gravelYardExample.tons, 2)} short
+      tons back into cubic yards at the same density.
+    </p>
+
+    <AdSlot slotId="gravel-yard-banner" size="banner" />
+    <FaqList faqs={faqs} />
+    <RelatedTools current={pathname} />
+    <Limitations />
+  </article>
+</BaseLayout>
