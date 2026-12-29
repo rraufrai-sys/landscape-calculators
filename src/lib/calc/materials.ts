@@ -260,6 +260,62 @@ export const soilBags: readonly BagSpec[] = [
   { id: "forty-lb", label: "40 lb bags", pounds: 40 },
 ];
 
+/** Planning band already used on the sod pages. Not a scale ticket. */
+export const SOD_POUNDS_PER_SQ_FT_LIGHT = 3;
+export const SOD_POUNDS_PER_SQ_FT_TYPICAL = 4;
+export const SOD_POUNDS_PER_SQ_FT_HEAVY = 5;
+
+export interface SodWeightPreset {
+  id: string;
+  name: string;
+  poundsPerSqFt: number;
+  guidance: string;
+}
+
+/**
+ * Planning rates for the sod-weight page. The light and heavy ends are the
+ * 3 to 5 pound band already used on the sod calculator. The typical figure
+ * is the midpoint of that band.
+ */
+export const sodWeightPresets: readonly SodWeightPreset[] = [
+  {
+    id: "dried",
+    name: "Dried / lighter",
+    poundsPerSqFt: SOD_POUNDS_PER_SQ_FT_LIGHT,
+    guidance:
+      "The light end of the 3 to 5 pound planning band. Sod that has dried on the pallet weighs less, and dried sod is harder to establish.",
+  },
+  {
+    id: "typical",
+    name: "Typical fresh",
+    poundsPerSqFt: SOD_POUNDS_PER_SQ_FT_TYPICAL,
+    guidance:
+      "Midpoint of the 3 to 5 pound planning band already used on the sod calculator. Use the farm’s weight when the ticket prints one.",
+  },
+  {
+    id: "fresh-wet",
+    name: "Fresh and wet",
+    poundsPerSqFt: SOD_POUNDS_PER_SQ_FT_HEAVY,
+    guidance:
+      "The heavy end of the planning band. Freshly cut sod with wet soil on the roots sits toward 5 pounds per square foot.",
+  },
+];
+
+/** Wet gravel figure already cited on the gravel and ton-coverage pages. */
+export const wetGravelPreset: DensityPreset = {
+  id: "wet-gravel",
+  name: "Wet gravel",
+  poundsPerCubicFoot: 125,
+  guidance:
+    "The Engineering Toolbox lists wet gravel at 125 pounds per cubic foot. A yard of wet stone is heavier than the same yard dry.",
+  publishedRange: "about 125 lb/cu ft wet",
+  basis:
+    "Engineering Toolbox dirt-and-mud density table: gravel, wet, 125 lb/cu ft. Already cited on the gravel calculator.",
+};
+
+/** Gravel types for the yard-to-ton page, including the wet-gravel figure. */
+export const gravelYardPresets: readonly DensityPreset[] = [...gravelPresets, wetGravelPreset];
+
 export function presetById(presets: readonly DensityPreset[], id: string): DensityPreset {
   const preset = presets.find((item) => item.id === id);
   if (!preset) throw new Error(`Unknown material preset: ${id}`);
@@ -269,6 +325,12 @@ export function presetById(presets: readonly DensityPreset[], id: string): Densi
 export function mulchWeightPresetById(id: string): MulchWeightPreset {
   const preset = mulchWeightPresets.find((item) => item.id === id);
   if (!preset) throw new Error(`Unknown mulch weight preset: ${id}`);
+  return preset;
+}
+
+export function sodWeightPresetById(id: string): SodWeightPreset {
+  const preset = sodWeightPresets.find((item) => item.id === id);
+  if (!preset) throw new Error(`Unknown sod weight preset: ${id}`);
   return preset;
 }
 
